@@ -1,0 +1,164 @@
+import time,json,csv,datetime as dt,urllib.request as U,urllib.parse
+START='2026-12-28'; API='https://api.upstox.com/v2/historical-candle/'; CHK='10:15 11:15 12:15 13:15 14:15 15:15'.split(); SLOTS=['09:15']+CHK
+HOL=set('2026-12-25 2027-01-26 2027-03-10 2027-03-22 2027-03-26 2027-04-14 2027-04-15 2027-04-19 2027-05-17 2027-06-16 2027-10-29'.split()); SHORT={'2026-11-08','2027-10-29'}
+UP=.01; BEST=.015; CALM=20; LOW=14; CAP=200000; LOCK=100000; RISK=.08
+BOOK=(START,CAP,{})
+IX={'NIFTY':('Nifty','NSE_INDEX|Nifty 50',100),'BANKNIFTY':('Bank Nifty','NSE_INDEX|Nifty Bank',500)}
+PL={'og':('OG plan',['BANKNIFTY'],5,'time'),'quick':('BTST',list(IX),1,'next'),'ride':('Ride',list(IX),10,'max'),'pump':('Pump CE',list(IX),10,'max'),'pe':('Fall PE',list(IX),5,'time')}
+DAYS={}; AT={}; MIN={}; VIX={}; CON={}; OPT={}; TODAY=PREV=''
+now=lambda:dt.datetime.now(dt.timezone(dt.timedelta(minutes=330)))
+D8=dt.date.fromisoformat
+add=lambda d,n:str(D8(d)+dt.timedelta(n)); gap=lambda a,b:(D8(b)-D8(a)).days; opened=lambda d:D8(d).weekday()<5 and d not in HOL
+day=lambda d:f"{D8(d):%a} {D8(d).day} {D8(d):%b}"; clock=lambda t:dt.datetime.strptime(t,'%H:%M').strftime('%I:%M %p').lstrip('0'); buyat=lambda h:h[:3]+'16'
+def nxt(d,n=1):
+    while n: d=add(d,1); n-=opened(d)
+    return d
+def web(u):
+    for i in range(4):
+        try: return U.urlopen(U.Request(u,headers={'User-Agent':'Mozilla/5.0','Accept':'*/*'}),timeout=25).read()
+        except Exception as e: err=e; time.sleep(1+2*i)
+    raise err
+def candles(key,path):
+    r=json.loads(web(API+path.replace('KEY',urllib.parse.quote(key,safe=''))))['data']['candles']
+    return [(x[0][:10],x[0][11:16],*x[1:5]) for x in reversed(r)]
+def live(s):
+    M=MIN[s]=[c for c in candles(IX[s][1],'intraday/KEY/1minute') if c[0]==TODAY]; D=DAYS[s]
+    if M:
+        if D[-1][0]==TODAY: D.pop()
+        D.append((TODAY,max(c[3] for c in M),M[-1][5])); AT[s][TODAY]={c[1]:c[2] for c in M if c[1] in CHK}
+def load():
+    for s,(_,key,_) in IX.items():
+        D={c[0]:(c[0],c[3],c[5]) for c in candles(key,f'KEY/day/{TODAY}/{add(TODAY,-200)}') if c[0]<TODAY}; H=AT[s]={}; F={}
+        for d,t,o,h,l,c in candles(key,f'KEY/30minute/{TODAY}/{add(TODAY,-80)}'):
+            if d<TODAY: H.setdefault(d,{})[t]=o; F[d]=(d,max(h,F.get(d,(d,0))[1]),c)
+        a=min(D); D.update({d:v for d,v in F.items() if d>a and d not in D})
+        DAYS[s]=[D[d] for d in sorted(D) if d not in SHORT]; live(s)
+    VIX.update({c[0]:c[5] for c in candles('NSE_INDEX|India VIX',f'KEY/day/{TODAY}/{add(TODAY,-100)}')})
+    for r in csv.DictReader(web('https://api.kite.trade/instruments/NFO').decode().splitlines()):
+        if r['name'] in IX and r['instrument_type'] in('CE','PE'): CON.setdefault(r['name'],{}).setdefault(r['expiry'],{})[int(float(r['strike'])),r['instrument_type']]=(r['exchange_token'],int(r['lot_size']))
+top=lambda D,i:max(x[1] for x in D[i-20:i])
+vix=lambda D,i:VIX[max(d for d in VIX if d<D[i][0])]
+avg=lambda D,i:sum(x[2] for x in D[i-50:i])/50
+up=lambda D,i:D[i-1][2]*(1+UP)
+down=lambda D,i:D[i-1][2]*(1-UP)
+need=lambda D,i:max(up(D,i),avg(D,i))
+room=lambda D,i:vix(D,i)<CALM and up(D,i)<avg(D,i)
+ce=lambda D,i:up(D,i) if vix(D,i)<CALM else need(D,i)
+late=lambda pl:pl in('og','pe')
+rides=lambda pl:pl in('ride','pump')
+def blocked(D,i):
+    v=vix(D,i)
+    return 'a close above its line in the last 10 days' if any(D[j][2]>top(D,j) for j in range(i-10,i)) else f'VIX was {v:.1f}, must be below {CALM}' if v>=CALM else ''
+def signal(pl,s,i,p):
+    D=DAYS[s]
+    return p is not None and (p>top(D,i) and not blocked(D,i) if pl=='og' else p<down(D,i) and vix(D,i)<LOW if pl=='pe' else room(D,i) and up(D,i)<p<=avg(D,i) if pl=='pump' else p>need(D,i))
+def month(d):
+    n=int(d[:4])*12+int(d[5:7])
+    while 1:
+        x=str(dt.date(n//12,n%12+1,1)-dt.timedelta(1)); n+=1
+        while D8(x).weekday()!=1: x=add(x,-1)
+        while not opened(x): x=add(x,-1)
+        if gap(d,x)>=15: return x
+def pick(p,s,d,cp):
+    E=sorted(CON.get(s,{})); x=month(d); x=x if x<TODAY else next((e for a,e in enumerate(E) if e[:7]!=(E+[''])[a+1][:7] and 15<=gap(d,e)<=52),''); k=int(p*(1.015 if cp=='CE' else .985)/IX[s][2]+.5)*IX[s][2]; tok,lot=CON.get(s,{}).get(x,{}).get((k,cp),('',0))
+    return dict(exp=x,tok=tok,lot=lot,name=f'{s} {f"{D8(x):%b}".upper() if x else "monthly"} {k} {cp}')
+def sellday(pl,s,sig,exp):
+    D=DAYS[s]; i=[x[0] for x in D].index(sig)
+    for j in range(i+1,len(D)):
+        d=D[j][0]; q=AT[s].get(d,{}).get('15:15',D[j][2] if d<TODAY else None) if rides(pl) else None
+        if q is not None and q<D[j-1][2]: return d,'weak'
+        if j-i>=PL[pl][2] or rides(pl) and exp and gap(d,exp)<=3: return d,PL[pl][3]
+def follow(t,c,end):
+    a=next((k for k,x in enumerate(c) if x[0]==t['sig'] and x[1]>=buyat(t['h'])),None)
+    if a is None: return
+    t.update(buy=c[a][2],stop=c[a][2]/2,at=c[a][:2],now=c[-1][5])
+    for k in range(a+1,len(c)):
+        d,m,o,_,l,_=c[k]
+        if end and (d>end[0] or d==end[0] and m>='15:16'): t.update(out=o,off=(d,m),why=end[1]); return
+        if l<=t['stop']: t.update(out=min(o,t['stop']) if d!=c[k-1][0] else t['stop'],off=(d,m),why='stop'); return
+def minutes(tok,a,b):
+    if (tok,a,b) not in OPT:
+        K='NSE_FO|'+tok; OPT[tok,a,b]=([c for c in candles(K,f'KEY/1minute/{b}/{a}') if c[0]<TODAY] if a<TODAY else [])+([c for c in candles(K,'intraday/KEY/1minute') if c[0]==TODAY] if b==TODAY else [])
+    return OPT[tok,a,b]
+counts=lambda pl:pl!='quick'
+def run(pl,s):
+    D=DAYS[s]; N=[x[0] for x in D]; L=[]; sold=''; k=next((i for i,d in enumerate(N) if d>=max(START,N[-26 if pl=='quick' else -40])),len(N))
+    while k<len(N):
+        d=N[k]; h=next((h for h in (CHK[-1:] if late(pl) or d==sold else CHK) if signal(pl,s,k,AT[s].get(d,{}).get(h))),None)
+        if h:
+            t=dict(pl=pl,s=s,sig=d,h=h,up=round(AT[s][d][h]/D[k-1][2]-1,5),**pick(AT[s][d][h],s,d,'PE' if pl=='pe' else 'CE')); end=t['end']=sellday(pl,s,d,t['exp']); L.append(t)
+            if t['tok']: follow(t,minutes(t['tok'],d,min(end[0],TODAY) if end else TODAY),end)
+            sold=t['off'][0] if 'off' in t else end[0] if end and end[0]<TODAY else ''
+            if not sold: break
+            k=max(k,N.index(sold)-(pl!='og' and not(t.get('why')=='stop' and t['off'][1]>='15:16')))
+        k+=1
+    return L
+def inr(v,plus=0):
+    s=str(abs(round(v))); h,t=s[:-3],s[-3:]; g=[]
+    while len(h)>2: g.insert(0,h[-2:]); h=h[:-2]
+    return ('−' if round(v)<0 else '+' if plus and round(v) else '')+'₹'+','.join(([h] if h else [])+g+[t])
+def gain(t,x): q=t['lot']*(t.get('n') or 1); b=t['buy']; f=40+.0003513*(b+x)*q; return (x-b)*q-(f*1.18+.00003*b*q+.0015*x*q)
+net=lambda t,x:inr(gain(t,x),1)
+def account(A):
+    T=sorted((t for t in A if counts(t['pl']) and t['exp']>BOOK[0]),key=lambda t:(t.get('at',(t['sig'],buyat(t['h']))),t['pl']!='og',-abs(t['up']))); used=[]
+    held=lambda t,x:'off' not in t or t['off']>x; worth=lambda x:BOOK[1]+sum(gain(t,t['out']) for t in used if not held(t,x)); cash=lambda x:worth(x)-sum(t['buy']*t['lot']*t['n'] for t in used if held(t,x))
+    for t in T:
+        if 'buy' not in t: continue
+        one=t['buy']*t['lot']; x=t['at']; room=cash(x)-LOCK; most=worth(x)*RISK; ride=rides(t['pl']); has=[u['pl'] for u in used if held(u,x)]; n=BOOK[2].get((t['pl'],t['s'],t['sig']))
+        no='' if n else 'another CE was open' if ride and any(map(rides,has)) else 'a CE was open' if t['pl']=='pe' and any(p!='pe' for p in has) else 'another PE was open' if t['pl']=='pe' and has else f'its stop could cost more than {inr(most)}' if one/2>most else 'free money is too low' if one>room else ''
+        if no or n==0: t['no']=no or 'skipped before'
+        else: t['n']=n or (max(1,int(min(room//one,most//(one/2)))) if ride and t['up']>=BEST else 1); used.append(t)
+    return sum(gain(t,t.get('out',t['now'])) for t in used)+BOOK[1],max(0,cash(('9',''))-LOCK),worth(('9',''))*RISK,[t for t in T if 'buy' not in t and t['exp']<TODAY]
+lots=lambda t:f"{t['n']} lot{'s' if t['n']>1 else ''}" if t.get('n') else 'practice'
+def group(L):
+    G={}
+    for t in L: G.setdefault((t['name'],t['at'],t.get('off')),[]).append(t)
+    return sorted([(next((t for t in g if t.get('n')),g[0]),', '.join(PL[t['pl']][0] for t in g),g) for g in G.values()],key=lambda x:not x[0].get('n'))
+def main():
+    global TODAY,PREV
+    T=now(); TODAY=str(T.date()); PREV=add(TODAY,-1)
+    while not opened(PREV): PREV=add(PREV,-1)
+    if not opened(TODAY): return [],['**Market is closed today.**',f'Next check on {day(nxt(TODAY))} at 9:15 AM.']
+    slot=max([x for x in SLOTS if x<=f'{T+dt.timedelta(minutes=5):%H:%M}'],default='09:15'); w=(T.replace(hour=int(slot[:2]),minute=16,second=8,microsecond=0)-T).total_seconds()
+    if w>560: return [],['**The market opens at 9:15 AM.**']
+    time.sleep(max(w,0)); load()
+    for i in range(20):
+        if all(M and M[-1][1]>=buyat(slot) for M in MIN.values()) or i>7 and not any(MIN.values()): break
+        time.sleep(15); [live(s) for s in IX]
+    if not all(MIN.values()): return [],['**No live prices. The market looks closed today.**']
+    for i in range(6):
+        A=[t for pl in PL for s in PL[pl][1] for t in run(pl,s)]
+        if not any(t['tok'] and (t['sig']==TODAY and 'buy' not in t or t['end'] and t['end'][0]==TODAY and slot=='15:15' and 'off' not in t) for t in A): break
+        time.sleep(15); [OPT.pop(k) for k in list(OPT) if k[2]==TODAY]
+    i=SLOTS.index(slot); since=(TODAY,buyat(SLOTS[i-1])) if i else (PREV,'15:16'); B=[t for t in A if 'buy' in t]; P={s:MIN[s][-1][5] for s in IX}; push=[]; text=[]; value,free,most,lost=account(A)
+    for t,w,_ in group([t for t in B if t.get('why')=='stop' and t['off']>=since]): push.append(f"Paper STOP {clock(t['off'][1])}, {lots(t)}: {t['name']} at {t['out']:,.2f} ({w}), {net(t,t['out'])}"); text+=[f"**Paper STOP hit: {t['name']}** ({w})",f"Sold at {t['out']:,.2f}, {day(t['off'][0])} {clock(t['off'][1])}, bought at {t['buy']:,.2f}, {lots(t)}: {net(t,t['out'])}."]
+    for t,w,_ in group([t for t in B if t.get('why','stop')!='stop' and t['off']>since]): push.append(f"Paper SELL, {lots(t)}: {t['name']} at {t['out']:,.2f} ({w}), {net(t,t['out'])}"); text+=[f"**Paper SELL: {t['name']}** ({w})",f"Sold at {t['out']:,.2f}, {clock(t['off'][1])}, bought at {t['buy']:,.2f}, {lots(t)}: {net(t,t['out'])}."]
+    ends=lambda t:'first day '+IX[t['s']][0]+' is below its last close at 3:15 PM' if rides(t['pl']) else day(nxt(t['sig'],PL[t['pl']][2]))+' at 3:15 PM'
+    for t,w,g in group([t for t in B if t['at']>since]): push.append(f"Paper BUY, {lots(t)}: {t['name']} at {t['buy']:,.2f} ({w}), stop {t['stop']:,.2f}"); text+=[f"**Paper BUY: {t['name']}** ({w})",f"Bought at {t['buy']:,.2f}, {clock(t['at'][1])}. {'1 lot' if not t.get('n') else lots(t)} = {t['lot']*t.get('n',1)} qty = {inr(t['buy']*t['lot']*t.get('n',1))}. Stop {t['stop']:,.2f}.",'Why: '+(IX[t['s']][0]+' is above its highest price of 20 days.' if t['pl']=='og' else f"{IX[t['s']][0]} was {abs(t['up'])*100:.2f}% {'down' if t['up']<0 else 'up'} at {clock(t['h'])}.")]+[f"{PL[x['pl']][0]} sells: {ends(x)}." for x in g if 'off' not in x]+[f"Judge: takes it for the ₹2 lakh paper account, {lots(t)}{', best setup' if rides(t['pl']) and t['up']>=BEST else ''}." if t.get('n') else next((f"Judge: does not take it, {x['no']}." for x in g if 'no' in x),'Judge: does not take it, BTST is practice only.')]
+    for t in A:
+        if not t['tok'] and t['sig']==TODAY and t['h']==slot: push.append(f"Signal: {t['name']} ({PL[t['pl']][0]}), but its price is missing"); text.append(push[-1]+'.')
+    lv=lambda f:' or '.join(f'{IX[s][0]} {f(DAYS[s],len(DAYS[s])-1):,.0f}' for s in IX); J=[t for t in B if t.get('n') and 'off' not in t]; one=any(rides(t['pl']) for t in J); bear=any(t['pl']=='pe' for t in J); bull=any(t['pl']!='pe' for t in J); D=DAYS['NIFTY']; v=vix(D,len(D)-1)
+    if slot=='09:15': push.append('Watching. '+('One CE is open, no second' if one else 'CE above '+lv(ce))+('. No PE today, VIX is not low enough' if v>=LOW else '. One PE is open, no second' if bear else '. PE below '+lv(down)+' at 3:15 PM'+' if the CE is sold'*bull))
+    if slot=='15:15': text+=[f"Stopped earlier today ({w}): {t['name']}, {clock(t['off'][1])}, {net(t,t['out'])}." for t,w,_ in group([t for t in B if t.get('why')=='stop' and (TODAY,'')<t['off']<since])]
+    O=[t for t in B if 'off' not in t]; tot=sum(gain(t,t['now']) for t in O)
+    if slot=='15:15': push+=['Day over, no trade at 3:15 PM']*(not push)
+    if O and slot in('09:15','15:15'): push.append(f"{len(O)} paper trade{'s' if len(O)>1 else ''} open, {inr(tot,1)}")
+    if slot=='15:15': push.append(f'₹2 lakh paper account {inr(value)}')
+    m={s:round((P[s]/DAYS[s][-2][2]-1)*100,2) for s in IX}; text=text or [('**Market open. The judge is watching.** ' if slot=='09:15' else f'**Judge: no trade at {clock(slot)}.** ')+', '.join(f"{IX[s][0]} {'−' if x<0 else '+' if x else ''}{abs(x):.2f}%" for s,x in m.items())+' since the last close.']
+    for t,w,g in group([t for t in O if t['at']<=since]):
+        weak=f" if {IX[t['s']][0]} is below {DAYS[t['s']][-2][2]:,.0f}"; text.append(f"Open ({w}, {lots(t)}): {t['name']}, {t['buy']:,.2f} to {t['now']:,.2f}, {net(t,t['now'])}, stop {t['stop']:,.2f}.")
+        if slot<'15:15' and t['sig']<TODAY: text[-1]+=''.join(f" {PL[x['pl']][0]} sells today at 3:15 PM{'' if x['end'] else weak}." for x in g if x['end'] or rides(x['pl']))
+    for s in IX if slot<'15:15' else ():
+        D=DAYS[s]; i=len(D)-1; text.append(f'{IX[s][0]} {P[s]:,.0f}. CE above {ce(D,i):,.0f}'+(f', PE below {down(D,i):,.0f} at 3:15 PM' if v<LOW else '')+'.'+('' if s=='NIFTY' or blocked(D,i) and slot>'09:15' else f' OG plan cannot buy today: {blocked(D,i)}.' if blocked(D,i) else f' OG plan: CE above {top(D,i):,.0f} at 3:15 PM.'))
+    if v>=LOW and slot=='09:15': text.append(f'No PE today: VIX was {v:.1f}, must be below {LOW}.')
+    if J and slot<'15:15': text.append('Judge: '+('one CE is open, no second.' if one else 'a CE is still possible.')+(' No PE today.' if v>=LOW else ' One PE is open, no second.' if bear else ' A PE only if the CE is sold.'))
+    text.append(f'₹2 lakh paper account (OG plan, one CE, one PE when no CE is open): {inr(value)}. {inr(LOCK)} is locked, {inr(free)} is free for trades. One stop may cost {inr(most)} at most.'+(f' {len(lost)} older trades are missing in this number.' if lost else ''))
+    return push,text+([f'Next check {clock(SLOTS[SLOTS.index(slot)+1])}.'] if slot<'15:15' else [f'Next check {day(nxt(TODAY))}, 9:15 AM.'])
+if __name__=='__main__':
+    try: push,text=main()
+    except Exception as e: push,text=['ERROR'],[f'{type(e).__name__}: {e}']
+    msg=''
+    for x in push:
+        if msg and len(msg+x)>172: msg+='More in the chat.'; break
+        msg+=x+'. '
+    print('PUSH: '+(msg.strip() or 'none')); print('\n'.join(text))
