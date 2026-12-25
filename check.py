@@ -1,4 +1,4 @@
-import time,json,csv,datetime as dt,urllib.request as U,urllib.parse
+import sys,time,json,csv,datetime as dt,urllib.request as U,urllib.parse
 START='2026-12-28'; API='https://api.upstox.com/v2/historical-candle/'; CHK='10:15 11:15 12:15 13:15 14:15 15:15'.split(); SLOTS=['09:15']+CHK
 HOL=set('2026-12-25 2027-01-26 2027-03-10 2027-03-22 2027-03-26 2027-04-14 2027-04-15 2027-04-19 2027-05-17 2027-06-16 2027-10-29'.split()); SHORT={'2026-11-08','2027-10-29'}
 UP=.01; BEST=.015; CALM=20; LOW=14; CAP=200000; LOCK=100000; RISK=.08
@@ -136,14 +136,10 @@ def main():
     ends=lambda t:'first day '+IX[t['s']][0]+' is below its last close at 3:15 PM' if rides(t['pl']) else day(nxt(t['sig'],PL[t['pl']][2]))+' at 3:15 PM'
     for t,w,g in group([t for t in B if t['at']>since]): push.append(f"Paper BUY, {lots(t)}: {t['name']} at {t['buy']:,.2f} ({w}), stop {t['stop']:,.2f}"); text+=[f"**Paper BUY: {t['name']}** ({w})",f"Bought at {t['buy']:,.2f}, {clock(t['at'][1])}. {'1 lot' if not t.get('n') else lots(t)} = {t['lot']*t.get('n',1)} qty = {inr(t['buy']*t['lot']*t.get('n',1))}. Stop {t['stop']:,.2f}.",'Why: '+(IX[t['s']][0]+' is above its highest price of 20 days.' if t['pl']=='og' else f"{IX[t['s']][0]} was {abs(t['up'])*100:.2f}% {'down' if t['up']<0 else 'up'} at {clock(t['h'])}.")]+[f"{PL[x['pl']][0]} sells: {ends(x)}." for x in g if 'off' not in x]+[f"Judge: takes it for the ₹2 lakh paper account, {lots(t)}{', best setup' if rides(t['pl']) and t['up']>=BEST else ''}." if t.get('n') else next((f"Judge: does not take it, {x['no']}." for x in g if 'no' in x),'Judge: does not take it, BTST is practice only.')]
     for t in A:
-        if not t['tok'] and t['sig']==TODAY and t['h']==slot: push.append(f"Signal: {t['name']} ({PL[t['pl']][0]}), but its price is missing"); text.append(push[-1]+'.')
-    lv=lambda f:' or '.join(f'{IX[s][0]} {f(DAYS[s],len(DAYS[s])-1):,.0f}' for s in IX); J=[t for t in B if t.get('n') and 'off' not in t]; one=any(rides(t['pl']) for t in J); bear=any(t['pl']=='pe' for t in J); bull=any(t['pl']!='pe' for t in J); D=DAYS['NIFTY']; v=vix(D,len(D)-1)
-    if slot=='09:15': push.append('Watching. '+('One CE is open, no second' if one else 'CE above '+lv(ce))+('. No PE today, VIX is not low enough' if v>=LOW else '. One PE is open, no second' if bear else '. PE below '+lv(down)+' at 3:15 PM'+' if the CE is sold'*bull))
+        if not t['tok'] and t['sig']==TODAY and t['h']==slot: text.append(f"Signal: {t['name']} ({PL[t['pl']][0]}), but its price is missing.")
+    J=[t for t in B if t.get('n') and 'off' not in t]; one=any(rides(t['pl']) for t in J); bear=any(t['pl']=='pe' for t in J); D=DAYS['NIFTY']; v=vix(D,len(D)-1)
     if slot=='15:15': text+=[f"Stopped earlier today ({w}): {t['name']}, {clock(t['off'][1])}, {net(t,t['out'])}." for t,w,_ in group([t for t in B if t.get('why')=='stop' and (TODAY,'')<t['off']<since])]
-    O=[t for t in B if 'off' not in t]; tot=sum(gain(t,t['now']) for t in O)
-    if slot=='15:15': push+=['Day over, no trade at 3:15 PM']*(not push)
-    if O and slot in('09:15','15:15'): push.append(f"{len(O)} paper trade{'s' if len(O)>1 else ''} open, {inr(tot,1)}")
-    if slot=='15:15': push.append(f'₹2 lakh paper account {inr(value)}')
+    O=[t for t in B if 'off' not in t]
     m={s:round((P[s]/DAYS[s][-2][2]-1)*100,2) for s in IX}; text=text or [('**Market open. The judge is watching.** ' if slot=='09:15' else f'**Judge: no trade at {clock(slot)}.** ')+', '.join(f"{IX[s][0]} {'−' if x<0 else '+' if x else ''}{abs(x):.2f}%" for s,x in m.items())+' since the last close.']
     for t,w,g in group([t for t in O if t['at']<=since]):
         weak=f" if {IX[t['s']][0]} is below {DAYS[t['s']][-2][2]:,.0f}"; text.append(f"Open ({w}, {lots(t)}): {t['name']}, {t['buy']:,.2f} to {t['now']:,.2f}, {net(t,t['now'])}, stop {t['stop']:,.2f}.")
@@ -155,6 +151,7 @@ def main():
     text.append(f'₹2 lakh paper account (OG plan, one CE, one PE when no CE is open): {inr(value)}. {inr(LOCK)} is locked, {inr(free)} is free for trades. One stop may cost {inr(most)} at most.'+(f' {len(lost)} older trades are missing in this number.' if lost else ''))
     return push,text+([f'Next check {clock(SLOTS[SLOTS.index(slot)+1])}.'] if slot<'15:15' else [f'Next check {day(nxt(TODAY))}, 9:15 AM.'])
 if __name__=='__main__':
+    time.sleep(float(sys.argv[1]) if sys.argv[1:] else 0)
     try: push,text=main()
     except Exception as e: push,text=['ERROR'],[f'{type(e).__name__}: {e}']
     msg=''

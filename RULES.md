@@ -52,7 +52,7 @@ Data to 24 Dec 2026. Nifty and Bank Nifty options, buying only. **Paper trades o
 
 **Where the judge is not better**
 
-- One account from January 2010 that was never reset ended at ₹1,10,61,598. Before: ₹1,21,20,713. Worst fall 32% against 30%.
+- One account from January 2010, never reset, real lots of each year, ended at ₹61,47,937. Before the judge: ₹73,95,299. Worst fall 28% against 29%.
 - Accounts started in 2025 or 2026 did a bit worse with it. Middle value on 24 Dec 2026: ₹3,32,595 against ₹3,60,694 for 2025, ₹3,12,535 against ₹3,51,463 for 2026.
 - If wins are only half as big in the future, 51% of starts are in loss after 3 years. Before: 39%.
 
@@ -69,6 +69,26 @@ Data to 24 Dec 2026. Nifty and Bank Nifty options, buying only. **Paper trades o
 | May 2021 to Jul 2026, both + OG plan | ₹9,54,073, worst fall 12% | ₹9,47,862, worst fall 14% |
 
 The free minute file of 2021-26 has almost only contracts with about 9 days left. The plans buy contracts with 15 days or more. So the second row is only a rough hint.
+
+## ₹2,00,000 from January 2010 until 24 December 2026
+
+The judge's rules on every market day. Real premiums, real lot sizes and real charges of each year. Nothing added, nothing taken out.
+
+| Case | Money on 24 Dec 2026 |
+|---|---|
+| **The judge's rules** | **₹61,47,937** (22.4% a year) |
+| 30% income tax plus 4% cess paid every year | ₹28,13,687 |
+| The 10 best of 734 trades missed | ₹13,88,543 |
+| Always only 1 lot | ₹12,29,857 |
+| Wins 30% smaller | ₹11,04,021 |
+| Wins half as big | ₹1,05,612 |
+
+- Highest evening: ₹80,99,905 on 5 Dec 2023. On 24 Dec 2026 it was 24% lower. Worst fall in all years: 28%, in 2012.
+- Years in loss: 2011, 2013, 2015, 2018, 2024, 2025 and 2026.
+- 124 trades with more than 1 lot made ₹51,39,455 of the ₹59,47,937 profit. Since 2024 these big trades lost ₹16,16,065.
+- The lots could be bought: usually 0.03% of what traded in that option that day, at most 13%.
+- **The rules were made in 2026 by looking at these same years.** Nobody had them in 2010. A real account would most likely have made less.
+- Correction: this file used to say ₹1,10,61,598. That number used today's lot size in every old year.
 
 ## Why no hedge?
 
@@ -131,6 +151,29 @@ The free minute file of 2021-26 has almost only contracts with about 9 days left
 | Expiry, stop | Same as Ride | Same as Ride |
 | Sells | Like Ride | Trading day 5, 3:16 PM |
 
+## Delta, theta, IV, vega (the Greeks)
+
+| Greek | What it says | One Ride CE at the buy, 1 lot |
+|---|---|---|
+| Delta | How much the premium moves when Nifty or Bank Nifty moves 1 point | 0.43 |
+| Theta | **Time decay.** Money the premium loses every day, even if nothing moves | -₹706 a day, 2.7% of the premium |
+| IV | The volatility inside the premium | 16.7% |
+| Vega | How much the premium moves when IV moves 1 point | ₹2,035 |
+
+**No plan uses a Greek as a rule. But decay was never missing in the results.** Every test used the real premium at the buy and at the sale, so decay is already inside.
+
+| Average trade, 1 lot | OG plan | BTST | Ride | Pump CE | Fall PE |
+|---|---|---|---|---|---|
+| The move earned | ₹17,155 | ₹3,707 | ₹7,541 | ₹6,426 | ₹6,456 |
+| **Time decay took** | **-₹5,285** | **-₹1,319** | **-₹2,900** | **-₹2,588** | **-₹2,299** |
+| Charges and 1% worse prices took | -₹957 | -₹803 | -₹831 | -₹727 | -₹525 |
+| Left | ₹10,913 | ₹1,584 | ₹3,809 | ₹3,111 | ₹3,633 |
+
+- All 2,132 trades together: out of every ₹100 the moves earned, decay took ₹37 and charges ₹13. ₹50 stayed.
+- Decay gets much faster near expiry. A Nifty CE 1.7% above the price loses about 3% of its premium a day with 30 days left, 7% with 15 days, 31% with 5 days. That is why the plans buy 15 days or more and sell after a few days.
+- I tried 25 rules with Greeks: IV, IV against VIX, delta, decay and days to expiry, for each plan. **None picked better trades.** So nothing was added.
+- Worked out with the Black-Scholes formula and 6.5% interest. With 5% or 8% the picture is the same.
+
 ## Big days of 2% or more
 
 March 2010 to 24 Dec 2026, close to close.
@@ -166,12 +209,16 @@ Example: on 3 Nov 2026 Pump CE bought the BANKNIFTY NOV 56500 CE at 393. It sold
 
 | Time | What happens | Phone alert |
 |---|---|---|
-| 9:16 AM | Sends the CE and PE levels of the day | Yes |
-| 10:16 AM to 2:16 PM, every hour | The judge checks for a CE and looks for a stop | Only when a plan buys or a stop was hit |
-| 3:16 PM | Last CE check, PE check, OG plan, sells, account value | Yes |
+| 9:16 AM | Looks for a stop, writes the CE and PE levels of the day in the chat | Only for a stop |
+| 10:16 AM to 2:16 PM, every hour | The judge checks for a CE and looks for a stop | Only for a buy or a stop |
+| 3:16 PM | Last CE check, PE check, OG plan, sells, account value | Only for a buy, a sale or a stop |
 
-- Every buy alert says why, and if the judge takes it for the account or not.
+- A phone alert comes only when a paper trade is bought, sold or stopped. Nothing else.
+- There is no fixed target. A winner is sold by the sell rule of its plan. The SELL alert shows the profit or loss.
+- "practice" in an alert: BTST alone, or a trade the judge does not take. It does not count for the ₹2 lakh account.
+- The chat of that check says why it was bought.
 - Every trading day, holidays left out. Prices come from the free Upstox feed.
+- If prices cannot be read, the check tries again for about half an hour. If that fails too, no alert comes. The tracker still shows the trade.
 - A stop is found at the next hourly check, so that alert can come up to an hour late. The price in it is the real minute price.
 - The judge had no new trade in 38% of weeks. Many days will end with "no trade".
 
@@ -264,7 +311,7 @@ These tests ran before the data was corrected on 25 Dec 2026, so their numbers d
 
 ## Files
 
-- `tracker.html`: the tracker with the judge, live paper trades and all past trades
+- `tracker.html`: the tracker with the judge, live paper trades, live Greeks and all past trades
 - `check.py`: the script of the hourly check, exactly as it runs
 - `everything_else.zip`: audit report, GitHub tools, all 2,132 past trades, printed results of every test, test scripts
 
