@@ -5,12 +5,13 @@ Data to 24 Dec 2026. Nifty and Bank Nifty options, buying only. **Paper trades o
 - **The rules of all five plans are unchanged.** The OG plan is in `AUDIT_REPORT.md`, inside `everything_else.zip`.
 - New: **a judge**. At every check it decides for the ₹2 lakh paper account: **CE, PE or no trade.**
 - **No hedge.** I tested 32 ways to hedge or to sell early. None of them earned clearly more.
+- New on 26 Dec, before the first trade: **the SL is looked at every 30 minutes**, and **paper prices are 1% worse than the market**, like real orders. No rule changed.
 
 ## The judge
 
 | What happens | What the judge does |
 |---|---|
-| Nifty or Bank Nifty is more than 1% up at an hourly check, no CE is open | **CE**, 1 lot |
+| Nifty or Bank Nifty is more than 1% up at an hourly check, no Ride or Pump CE is open (an open OG trade does not stop it) | **CE**, 1 lot |
 | The same, but 1.5% up or more ("best setup") | **CE**, as many lots as both limits allow |
 | More than 1% down at 3:15 PM, VIX closed below 14 the evening before, no CE and no PE is open | **PE**, 1 lot |
 | The OG plan signals at 3:15 PM | **CE**, 1 lot, also next to another trade |
@@ -136,7 +137,7 @@ The judge's rules on every market day. Real premiums, real lot sizes and real ch
 1. Check Nifty and Bank Nifty at 10:15, 11:15, 12:15, 1:15, 2:15 and 3:15.
 2. **Buy a CE** at the first check where the price is **more than 1% above the last close** and **above its 50-day average**.
 3. Buy in the next minute. Strike about 1.5% above the price. First monthly expiry at least 15 days away.
-4. Stop: half of the price paid.
+4. Stop (SL): half of the market premium at the buy.
 5. **BTST** sells the next trading day at 3:16 PM.
 6. **Ride** sells at 3:16 PM on the first day when the price is below its last close at 3:15 PM. Longest hold is 10 trading days. Never in the last 3 days before expiry.
 7. One trade at a time per plan on each of the two. If a trade was open that morning, only the 3:15 PM check may buy again.
@@ -209,9 +210,10 @@ Example: on 3 Nov 2026 Pump CE bought the BANKNIFTY NOV 56500 CE at 393. It sold
 
 | Time | What happens | Phone alert |
 |---|---|---|
-| 9:16 AM | Looks for a stop, writes the CE and PE levels of the day in the chat | Only for a stop |
-| 10:16 AM to 2:16 PM, every hour | The judge checks for a CE and looks for a stop | Only for a buy or a stop |
-| 3:16 PM | Last CE check, PE check, OG plan, sells, account value | Only for a buy, a sale or a stop |
+| 9:16 AM | Looks for an SL hit, writes the CE and PE levels of the day in the chat | Only for an SL |
+| 10:16 AM to 2:16 PM, every hour | The judge checks for a CE and looks for an SL hit | Only for a buy or an SL |
+| 3:16 PM | Last CE check, PE check, OG plan, sells, account value | Only for a buy, a sale or an SL |
+| **9:46 AM to 3:46 PM, every hour** | **SL check only, in between the full checks** | Only for an SL |
 
 - A phone alert comes only when a paper trade is bought, sold or stopped. Nothing else.
 - There is no fixed target. A winner is sold by the sell rule of its plan. The SELL alert shows the profit or loss.
@@ -219,23 +221,25 @@ Example: on 3 Nov 2026 Pump CE bought the BANKNIFTY NOV 56500 CE at 393. It sold
 - The chat of that check says why it was bought.
 - Every trading day, holidays left out. Prices come from the free Upstox feed.
 - If prices cannot be read, the check tries again for about half an hour. If that fails too, no alert comes. The tracker still shows the trade.
-- A stop is found at the next hourly check, so that alert can come up to an hour late. The price in it is the real minute price.
+- **The SL is looked at every 30 minutes.** So that alert can come about 30 minutes late. The time in it is the real minute. With real money the SL must be an order at the broker.
+- **Paper prices are 1% worse than the market**, like real orders and like the 17-year test: 1% more at the buy, 1% less at the sale, 2% less at an SL. The open profit or loss uses the plain market price.
+- Every check loads `check.py` from the GitHub page and runs it only if it is exactly the tested version. If it is missing or changed, the check uses its own copy.
 - The judge had no new trade in 38% of weeks. Many days will end with "no trade".
 
 ## 1 to 24 December 2026 with the judge
 
-Real one-minute prices. **₹2,00,000 became ₹1,94,670 by 24 Dec, 3:16 PM.**
+Real one-minute prices, made 1% worse. **₹2,00,000 became ₹1,94,532 by 24 Dec, 3:45 PM.**
 
 | | CE (Ride) | PE (Fall PE) |
 |---|---|---|
-| Bought | 4 Dec, 11:16 AM, BANKNIFTY DEC 65500 CE at 687.20 | 21 Dec, 3:16 PM, BANKNIFTY JAN 62000 PE at 650 |
-| Sold | 7 Dec, 3:16 PM at 590.20 | Still open, 575.30 |
-| 1 lot, after charges | -₹3,000 | -₹2,330 |
+| Bought | 4 Dec, 11:16 AM, BANKNIFTY DEC 65500 CE at 694.07 | 21 Dec, 3:16 PM, BANKNIFTY JAN 62000 PE at 656.50 |
+| Sold | 7 Dec, 3:16 PM at 584.30 | Still open, 590 |
+| 1 lot, after charges | -₹3,383 | -₹2,085 |
 
 - 18 market days. A buy on 2 days, no new trade on 16 days.
 - Nifty fell 3.3% and Bank Nifty 2.8%, but slowly. Only 4 of 18 days closed more than 1% up or down.
 - 16 Dec: Bank Nifty closed 1.3% down. No PE, because VIX was 14.25 the evening before. It must be under 14.
-- BTST had the same CE trade, also -₹3,000 in practice.
+- BTST had the same CE trade, also -₹3,383 in practice.
 - OG plan: no trade. The closest day was 11 Dec, 1.1% below its line.
 - Pump CE: no trade. Prices were above the 50-day average.
 - A month without profit is normal. Over 17 years Ride made a profit in 90 of 204 months (44%). The best 20 months made nearly all of its profit.
@@ -280,6 +284,49 @@ These tests ran before the data was corrected on 25 Dec 2026, so their numbers d
 | Buy a PE on every falling day | A loss over 17 years. My first test of this had a sign mistake and looked better than the truth |
 | Pause after losses, VIX limit, month limit | No clear gain. The month limit helped Ride a little and hurt BTST |
 | Tight stop | Left out, as you asked |
+| More PE trades, a limit on the lots | See the next part |
+
+## Weak spots, checked again on 26 December 2026
+
+| Weak spot | What came out |
+|---|---|
+| On days that fell 2% or more, a PE was open only 33 times out of 349 | More PE trades tested, see below. Rule unchanged |
+| Paper prices were too good | **Fixed.** 1% worse at the buy and the sale, 2% at an SL |
+| The SL was looked at once an hour | **Fixed.** Now every 30 minutes |
+| "Best setups" with more lots lost ₹16,16,065 since 2024 | Five limits on the lots tested, see below. Rule unchanged |
+| A few big wins carry everything | Normal when you buy options. No signal may be skipped |
+| No proof yet | Only new trades can show it. 30 judge trades (about 9 months) are too few, see Next steps |
+
+**More PE trades?** Same Fall PE rule, only the VIX limit changes. 17 years, 1 lot.
+
+| VIX closed below | Trades | Win rate, ratio | A year | Worst fall | Falls of 2%+ with a PE |
+|---|---|---|---|---|---|
+| **14 (the rule)** | 126 | 42%, 2.7 : 1 | ₹26,959 | ₹82,032 | 33 of 349 |
+| 16 | 256 | 39%, 2.1 : 1 | ₹23,608 | ₹2,06,476 | 76 of 349 |
+| 18 | 383 | 38%, 1.8 : 1 | ₹13,136 | ₹4,15,543 | 121 of 349 |
+| 20 | 489 | 37%, 1.9 : 1 | ₹25,775 | ₹5,07,117 | 191 of 349 |
+
+The judge's ₹2 lakh account with the same limits, 168 start months, 3 years each:
+
+| VIX closed below | Average a year | Worst fall from the top | In loss after 3 years |
+|---|---|---|---|
+| **14 (the rule)** | ₹1,96,935 | 38% | None |
+| 16 | ₹1,97,159 | 51% | 2% of starts |
+| 18 | ₹1,76,941 | 52% | 3% of starts |
+| 20 | ₹2,09,306 | 52% | 5% of starts |
+
+- More falls caught, but hardly more money, and half of the account can go. So the rule stays.
+- A PE at the first hourly check, not only at 3:15 PM: the same 33 falls. ₹32,422 a year with my estimated prices, ₹27,773 when a PE costs as much as in the real minute files. No clear gain.
+- Falls are counted from January 2010 here. The table above starts in March 2010 and has 346.
+
+**Fewer lots on a best setup?** I fixed the bar before the test: change only if the worst fall gets 5 points smaller in both halves of the years.
+
+| Most lots | No limit (the rule) | 10 | 5 | 3 | 2 | 1 |
+|---|---|---|---|---|---|---|
+| Average a year | ₹1,96,935 | ₹1,96,698 | ₹1,97,677 | ₹1,98,191 | ₹1,91,772 | ₹1,65,177 |
+| Worst fall from the top | 38% | 38% | 38% | 38% | 39% | 39% |
+
+No limit made the falls smaller. So the rule stays.
 
 ## Is it real?
 
@@ -300,19 +347,21 @@ These tests ran before the data was corrected on 25 Dec 2026, so their numbers d
 - In the 17-year test, option prices inside the day are **estimated** from the real low, high and close of that option on that day. The close is not known at that moment, so this is a weak point. On 398 buys with real minute prices the estimate was right on average (+0.3%), but one single buy can be 5% or more off.
 - The 10 best Ride trades made half of all its profit.
 - BTST needs good fills. With 2.5% worse prices on each side it keeps only ₹23,839 a year.
-- The judge's account from 2010 lost money in 6 of 17 years: 2011 -12%, 2015 -6%, 2018 -10%, 2024 -11%, 2025 -3%, 2026 -6%.
+- The judge's account from 2010, with the real lots of each year, lost money in 7 of 17 years: 2011 -12%, 2013 -8%, 2015 -5%, 2018 -10%, 2024 -11%, 2025 -3%, 2026 -5%.
 - Fin Nifty and Midcap Nifty did not confirm the first version.
 
 ## Next steps
 
 1. Paper trades from 28 Dec 2026. No real money.
-2. Look again after about 30 counted trades. That is around 8 to 9 months.
-3. Real money only if paper stays close to the test, and then with a stop order at the broker.
+2. After 30 judge trades (8 to 9 months): stop if the paper account is below ₹1,60,000.
+3. After 60 judge trades (about 17 months): think about real money only if the paper account is above ₹2,60,000, and then with a stop order at the broker.
+
+**Why 60 and not 30?** I drew the judge's 733 past trades again, 40,000 times, with the money rule of the paper account. A plan that earns nothing is still in profit after 30 trades 37% of the time. With the two marks above, a plan as good as the test passes 79% of the time, a plan that earns nothing 22%. So even 60 trades are a strong hint, not a proof. The marks are my suggestion, written down before the first trade.
 
 ## Files
 
 - `tracker.html`: the tracker with the judge, live paper trades, live Greeks and all past trades
-- `check.py`: the script of the hourly check, exactly as it runs
+- `check.py`: the script of the hourly check and of the SL check, exactly as it runs
 - `everything_else.zip`: audit report, GitHub tools, all 2,132 past trades, printed results of every test, test scripts
 
 Price sources: [Nifty options by the minute, 2017-20](https://zenodo.org/records/10899828), [options by the minute, 2021-26](https://huggingface.co/datasets/thetrademarkk/india-index-options-1m), [223 published strategies](https://github.com/sachin80d/all-common-nifty-strategy-backtests)
