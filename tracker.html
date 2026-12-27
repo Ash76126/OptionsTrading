@@ -227,11 +227,13 @@ const cname=t=>{const m=t.exp.slice(0,7),mon=MON[+m.slice(5)-1].toUpperCase(),la
 // brokerage 20 per order (no sell order when it expires), exchange, SEBI, GST, stamp and STT for an options buyer
 const charges=(b,s,q,expired)=>{const t=(b+s)*q,x=.0003553*t+1e-6*t,o=expired?20:40;return o+x+.18*(o+x)+.00003*b*q+.0015*s*q};
 
+const cost=v=>v+(20+.0003563*v)*1.18+.00003*v;      // money that leaves the account when options for v rupees are bought
+
 /* ---------- saved data on this phone ---------- */
 const KEY='trade-tracker-v1';let canSave=true,S={v:1,cap:200000,trades:[],ui:{}};
 try{const r=localStorage.getItem(KEY);if(r)S={...S,...JSON.parse(r)};localStorage.setItem(KEY+'-t','1')}catch{canSave=false}
 const DAY=/^\d{4}-\d\d-\d\d$/, TIME=/^\d{4}-\d\d-\d\dT\d\d:\d\d$/;
-const good=t=>t&&/^(real|paper)$/.test(t.src)&&/^[\w-]+$/.test(t.id)&&/^[A-Z0-9&-]+$/.test(t.sym)&&/^(CE|PE)$/.test(t.cp)&&DAY.test(t.exp)&&t.k>0&&(!t.plan||Object.hasOwn(PLAN,t.plan))&&(!t.sig||DAY.test(t.sig))&&(!t.at||RULE.hours.includes(t.at))&&(t.miss||t.qty>0&&t.inP>0&&TIME.test(t.inT)&&(!t.outT||TIME.test(t.outT)&&t.outP>=0));
+const good=t=>t&&/^(real|paper|two)$/.test(t.src)&&/^[\w-]+$/.test(t.id)&&/^[A-Z0-9&-]+$/.test(t.sym)&&/^(CE|PE)$/.test(t.cp)&&DAY.test(t.exp)&&t.k>0&&(!t.plan||Object.hasOwn(PLAN,t.plan))&&(!t.sig||DAY.test(t.sig))&&(!t.at||RULE.hours.includes(t.at))&&(t.miss||t.qty>0&&t.inP>0&&TIME.test(t.inT)&&(!t.outT||TIME.test(t.outT)&&t.outP>=0));
 const fair=t=>{if(t.src==='paper'&&t.inP>0){if(!t.mkt||t.mkt===t.inP){t.mkt=t.inP;t.inP*=RULE.pay}if(t.outT&&t.outM==null){t.outM=t.outP;t.outP=t.why==='stop'?Math.max(.05,t.outP*RULE.hit):t.outP*RULE.get}}return t};      // a paper trade saved by an older page still has market prices
 S.trades=Array.isArray(S.trades)?S.trades.filter(good).map(fair):[];S.ui=S.ui||{};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{canSave=false}};
@@ -241,7 +243,7 @@ const old17=(x,id,why,cp='CE')=>x.split(';').map((r,i)=>{const [d,n,idx,k,e,a,o,
 const TEST={og:old17(DATA.og,'t','time'),quick:old17(DATA.quick,'q','next'),ride:old17(DATA.ride,'h','weak'),pump:old17(DATA.pump,'u','weak'),pe:old17(DATA.pe,'f','time','PE')};
 const planOf=t=>t.plan||(t.src==='paper'||t.sig?'og':'');
 const held=u=>u.n>1?{...u.t,qty:u.t.qty*u.n,lots:u.n}:u.t;      // a paper trade with the lots the judge took
-const trades=(src,k)=>src==='acc'?account().used.map(held):src==='test'?TEST[k]:S.trades.filter(t=>t.src===src&&t.inP!=null&&(!k||k==='all'||planOf(t)===k));      // acc = trades of the judge, paper = every plan with 1 lot
+const trades=(src,k)=>src==='acc'?account(k==='a2').used.map(held):src==='test'?TEST[k]:S.trades.filter(t=>t.src===src&&t.inP!=null&&(!k||k==='all'||planOf(t)===k));      // acc = trades of the judge, paper = every plan with 1 lot
 const byId=id=>S.trades.find(t=>t.id===id)||Object.values(TEST).flat().find(t=>t.id===id);
 
 /* ---------- live prices: public 1-minute candles from Upstox, no login ---------- */
@@ -270,7 +272,7 @@ function patch(q){                       // a finished day that the feed forgot 
   const D=live.day[q]||[],F=live.fill[q],have=new Set(D.map(c=>c.d));if(!F||!D.length)return;
   const add=Object.values(F).filter(c=>c.d>D[0].d&&c.d<today()&&!have.has(c.d));if(add.length)live.day[q]=D.concat(add).sort((a,b)=>a.d<b.d?-1:1);
 }
-const recent=d=>d>=START&&d<today()&&gapDays(d,today())<60, atChecks=(M,H={})=>{for(const c of [...M].reverse())for(const h of RULE.hours)if(c.t>=h&&c.t<=h.slice(0,3)+'19')H[h]=c.o;return H};      // price at every check, or the next one within 4 minutes when the feed has a hole
+const recent=d=>d>=START&&d<today()&&gapDays(d,today())<60, atChecks=(M,H={},end='19')=>{for(const c of [...M].reverse())for(const h of RULE.hours)if(c.t>=h&&c.t<=h.slice(0,3)+end)H[h]=c.o;return H};      // price at every check. for old days the next one within 4 minutes when the feed has a hole, today only the exact minute
 async function holes(){                   // what the feed forgot: holidays that came later, check prices and VIX closes of past days. nothing is guessed
   if(old('hol',720)){try{for(const x of await ask('2/market/holidays'))if(x.closed_exchanges.includes('NFO'))HOLIDAYS.add(x.date)}catch{}mark('hol')}
   for(const {q} of Object.values(IX))for(const {d} of live.day[q].filter(c=>recent(c.d)&&!SHORT.has(c.d)&&RULE.hours.some(h=>live.half[q]?.[c.d]?.[h]==null))){
@@ -285,7 +287,8 @@ async function halves(){                  // index prices at the checks of the l
     if(old('half'+q,30)){const H={},F={};
       for(const c of await candles(IDX[q],`KEY/30minute/${to}/${addDays(to,-80)}`)){if(RULE.hours.includes(c.t))(H[c.d]??={})[c.t]=c.o;const f=F[c.d];if(f){f.h=Math.max(f.h,c.h);f.l=Math.min(f.l,c.l);f.c=c.c}else F[c.d]={...c}}
       live.half[q]=H;live.fill[q]=F;patch(q);setQuote(q);mark('half'+q)}
-    const m=live.min[q]||[];if(m.length)live.half[q][m[0].d]=atChecks(m,live.half[q][m[0].d]);
+    const m=live.min[q]||[];if(m.length){const H=live.half[q][m[0].d]=atChecks(m,live.half[q][m[0].d],'15'),miss=RULE.hours.filter(h=>h<m[m.length-1].t&&H[h]==null);
+      if(miss.length&&old('gap'+q,1)){try{for(const c of await candles(IDX[q],'intraday/KEY/30minute'))if(c.d===m[0].d&&miss.includes(c.t))H[c.t]=c.o}catch{}mark('gap'+q)}}      // the feed forgot a check minute: the 30-minute candle opens at the same price
   }
 }
 const running=()=>isTD(today())&&nowIST().slice(11)>=OPEN, keyOf=id=>IDX[id]||(id[0]==='B'?'BSE_FO|'+id.slice(1):'NSE_FO|'+id);
@@ -314,7 +317,7 @@ const vixBefore=d=>{const p=live.day.BN.filter(c=>c.d<d&&!SHORT.has(c.d)).pop()?
 const ruleExp=(d,s='BANKNIFTY')=>Object.keys(CON[s]).find((e,i,a)=>e.slice(0,7)!==a[i+1]?.slice(0,7)&&gapDays(d,e)>=RULE.minDays&&gapDays(d,e)<=52);   // last expiry of a month. A longer gap means the list in this page is too old
 const closesAbove=(D,i)=>D.slice(Math.max(0,i-RULE.quiet),i).filter(c=>c.line&&c.c>c.line).length;
 const signal=(pl,D,i,p)=>p!=null&&i>0&&(pl==='og'?D[i].line&&p>D[i].line&&!closesAbove(D,i)&&vixBefore(D[i].d)<RULE.vix:pl==='pe'?p<D[i-1].c*(1-RULE.up)&&vixBefore(D[i].d)<RULE.low:!!D[i].avg&&p>D[i-1].c*(1+RULE.up)&&(pl==='pump'?p<=D[i].avg&&vixBefore(D[i].d)<RULE.vix:p>D[i].avg));
-const buyTime=(pl,s,D,i,one)=>(only315(pl)||one?[RULE.at]:RULE.hours).find(t=>signal(pl,D,i,pAt(s,D[i].d,t)));   // first check of the day at which the plan buys. one = an earlier trade was open that morning, then only 3:15 PM counts
+const buyTime=(pl,s,D,i,one,two)=>(two?one?[]:RULE.hours.slice(0,-1):only315(pl)||one?[RULE.at]:RULE.hours).find(t=>signal(pl,D,i,pAt(s,D[i].d,t)));   // first check of the day at which the plan buys. one = an earlier trade was open that morning, then only 3:15 PM counts
 const lost=d=>{throw Error('no check prices of '+d)};
 function sellDay(t,D){                    // day the plan sells, as soon as it is known. Weak day (Ride and Pump CE) = 3:15 PM price below the last close
   const pl=planOf(t),i=D.findIndex(c=>c.d===t.sig);if(i<0)return null;
@@ -371,17 +374,18 @@ async function paper(){                   // makes the paper trades of every pla
   let err,p=today();live.gap={};do p=addDays(p,-1);while(!isTD(p));
   if(p>=addDays(START,-9)&&live.day.BN.concat(live.day.NF).filter(c=>c.d===p).length<2)throw Error('no prices of '+p);
   for(const pl in PLAN)for(const s of PLAN[pl].idx)try{await run(pl,s)}catch(e){err=e}
+  for(const pl of ['ride','pump'])for(const s of PLAN[pl].idx)try{await run(pl,s,1)}catch{}      // the second account, never a reason for a warning
   if(err)throw err;
 }
-async function run(pl,s){                 // one plan on one index, one trade at a time
-  const D=indexDays(s),days=D.map(c=>c.d),again=pl==='og'?0:1;let sold='';      // the weekly plans may buy again at 3:15 PM on the day they sell
+async function run(pl,s,two){             // one plan on one index, one trade at a time. two: for the second account, no buy at 3:15 PM
+  const D=indexDays(s),days=D.map(c=>c.d),again=pl==='og'?0:1,src=two?'two':'paper';let sold='';      // the weekly plans may buy again at 3:15 PM on the day they sell
   for(let k=days.findIndex(d=>d>=START);k>=0&&k<days.length;k++){
-    const d=days[k];let t=S.trades.find(x=>x.src==='paper'&&x.sig===d&&x.sym===s&&planOf(x)===pl),out;
+    const d=days[k];let t=S.trades.find(x=>x.src===src&&x.sig===d&&x.sym===s&&planOf(x)===pl),out;
     if(!t){if(recent(d)&&RULE.hours.some(h=>pAt(s,d,h)==null))lost(d);
-      const h=buyTime(pl,s,D,k,d===sold);if(!h)continue;
+      const h=buyTime(pl,s,D,k,d===sold,two);if(!h)continue;
       const p=pAt(s,d,h),c=pickCE(p,s,d,side(pl));
-      if(!c?.tok){live.gap[pl]=d;out=sellDay({plan:pl,sig:d,sym:s,exp:c?.exp||'9999-12-31'},D)?.d;if(!out)break;sold=out;k=Math.max(k,days.indexOf(out)-again);continue}      // contract is not in this page's list
-      t={id:pl==='og'?'p'+d:`p-${pl}-${IX[s].q}-${d}`,src:'paper',plan:pl,sig:d,at:h,...c,qty:lot(c),idx:p,up:p/D[k-1].c-1}}
+      if(!c?.tok){if(!two)live.gap[pl]=d;out=sellDay({plan:pl,sig:d,sym:s,exp:c?.exp||'9999-12-31'},D)?.d;if(!out)break;sold=out;k=Math.max(k,days.indexOf(out)-again);continue}      // contract is not in this page's list
+      t={id:pl==='og'?'p'+d:`${two?'t':'p'}-${pl}-${IX[s].q}-${d}`,src,plan:pl,sig:d,at:h,...c,qty:lot(c),idx:p,up:p/D[k-1].c-1}}
     if(t.soft){for(const x of ['soft','outT','outP','outM','why','path'])delete t[x]}
     const end=t.outT?null:sellDay(t,D);
     if(!t.outT&&!t.miss){let c=[];
@@ -415,13 +419,13 @@ async function tick(){
 
 /* ---------- paper account with a cap ---------- */
 const ACC={og:1,ride:1,pump:1,pe:1}, best=t=>rides(planOf(t))&&t.up>=RULE.best;      // plans that use the account money. BTST is practice
-function account(){                       // the judge: which paper trades the account takes, and with how many lots. OG plan, one CE at a time (Ride or Pump CE), one PE at a time and only when no CE is open
-  const lock=S.cap/2,used=[],skip=[],T=S.trades.filter(t=>t.src==='paper'&&t.inP!=null&&ACC[planOf(t)]).sort((a,b)=>a.inT<b.inT?-1:a.inT>b.inT?1:(planOf(a)!=='og')-(planOf(b)!=='og')||Math.abs(b.up||0)-Math.abs(a.up||0));      // more than one at the same check: the bigger move first
-  const open=(u,x)=>!u.t.outT||u.t.outT>x||u.t.outT===x&&u.t.why==='stop', worth=x=>used.reduce((v,u)=>v+(open(u,x)?0:u.net),S.cap), cash=x=>used.reduce((v,u)=>v-(open(u,x)?u.t.inP*u.t.qty*u.n:0),worth(x));
+function account(two){                    // two: the second account, the same without Ride and Pump CE buys at 3:15 PM. the judge: which paper trades the account takes, and with how many lots. OG plan, one CE at a time (Ride or Pump CE), one PE at a time and only when no CE is open
+  const lock=S.cap/2,used=[],skip=[],T=S.trades.filter(t=>t.src===(two&&rides(planOf(t))?'two':'paper')&&t.inP!=null&&ACC[planOf(t)]).sort((a,b)=>a.inT<b.inT?-1:a.inT>b.inT?1:(planOf(a)!=='og')-(planOf(b)!=='og')||Math.abs(b.up||0)-Math.abs(a.up||0));      // more than one at the same check: the bigger move first
+  const open=(u,x)=>!u.t.outT||u.t.outT>x||u.t.outT===x&&u.t.why==='stop', worth=x=>used.reduce((v,u)=>v+(open(u,x)?0:u.net),S.cap), cash=x=>used.reduce((v,u)=>v-(open(u,x)?cost(u.t.inP*u.t.qty*u.n):0),worth(x));
   for(const t of T){const one=t.inP*t.qty,room=cash(t.inT)-lock,most=worth(t.inT)*RULE.risk,half=one*RULE.stop,k=planOf(t),has=used.filter(u=>open(u,t.inT)).map(u=>planOf(u.t));
-    const why=rides(k)&&has.some(rides)?'another CE was open':k==='pe'&&has.some(x=>x!=='pe')?'a CE was open':k==='pe'&&has.length?'another PE was open':half>most?`its stop could cost more than ${rs(most)}`:one>room?'free money was too low':'';
+    const why=rides(k)&&has.some(rides)?'another CE was open':k==='pe'&&has.some(x=>x!=='pe')?'a CE was open':k==='pe'&&has.length?'another PE was open':half>most?`its stop could cost more than ${rs(most)}`:cost(one)>room?'free money was too low':'';
     if(why){skip.push({t,why});continue}
-    const n=best(t)?Math.max(1,Math.min(Math.floor(room/one),Math.floor(most/half))):1;used.push({t,n,net:net({...t,qty:t.qty*n})})}
+    let n=best(t)?Math.max(1,Math.min(Math.floor(room/one),Math.floor(most/half))):1;n-=cost(n*one)>room;used.push({t,n,net:net({...t,qty:t.qty*n})})}
   const now='9';return{lock,used,skip,free:Math.max(0,cash(now)-lock),most:worth(now)*RULE.risk,value:used.reduce((v,u)=>v+(u.net||0),S.cap)};
 }
 const lots=n=>n+' lot'+(n===1?'':'s');
@@ -478,7 +482,7 @@ const ICON={watch:'<path d="M6 3h12v18l-6-4.5L6 21z"/>',history:'<path d="M19 17
 const ico=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 const NAV=['watch','history','portfolio','stats','more'], TITLE={watch:'Watchlist',history:'History',portfolio:'Portfolio',stats:'Stats',more:'More',past:'Past test',how:'How it works'}, SUBPAGE={past:1,how:1};
 const SRC={acc:'Judge',paper:'Plans',real:'Real'}, SRCS=Object.keys(SRC);      // Judge = trades of the paper account with its lots, Plans = every plan with 1 lot
-const TAG={og:'OG',quick:'BTST',ride:'RIDE',pump:'PUMP CE',pe:'FALL PE'}, CHIP={all:'All',acc:'Judge',og:'OG',quick:'BTST',ride:'Ride',pump:'Pump',pe:'Fall'}, PICK={paper:['all',...Object.keys(PLAN)],test:['acc',...Object.keys(PLAN)]};
+const TAG={og:'OG',quick:'BTST',ride:'RIDE',pump:'PUMP CE',pe:'FALL PE'}, CHIP={all:'All',acc:'Judge',og:'OG',quick:'BTST',ride:'Ride',pump:'Pump',pe:'Fall',a1:'Judge',a2:'Judge 2'}, PICK={acc:['a1','a2'],paper:['all',...Object.keys(PLAN)],test:['acc',...Object.keys(PLAN)]};
 const WHY={stop:'Stop',time:'5 days',next:'Next day',weak:'Weak day',max:'Time over',hand:'Sold by you',exp:'Expired'};
 const first=()=>{const t=location.hash.slice(1);return TITLE[t]?t:account().used.some(u=>!u.t.outT)||S.trades.some(t=>t.src==='real'&&!t.outT)?'portfolio':'watch'};      // opens on your positions, or on the prices when there are none
 const ui={tab:first(),src:null,q:'',f:'all',find:false,filt:false,month:null,year:0,more:0,tip:''};
@@ -486,7 +490,7 @@ const closed=(src,k)=>trades(src,k).filter(t=>t.outT).sort((a,b)=>a.outT<b.outT?
 const hit=t=>(!ui.q||ui.q.toLowerCase().split(/\s+/).every(w=>cname(t).toLowerCase().replace(/ /g,'').includes(w)))&&({all:1,win:net(t)>0,loss:net(t)<=0,CE:t.cp==='CE',PE:t.cp==='PE'}[ui.f]);
 const srcOf=has=>ui.src||(!has('acc')&&has('real')?'real':'acc'), pick=src=>PICK[src]&&(PICK[src].includes(S.ui.plan)?S.ui.plan:PICK[src][0]);
 const tabs=(cur,count)=>`<div class="tabs" role="tablist">${SRCS.map(s=>`<button role="tab" aria-selected="${s===cur}" data-src="${s}"><span>${SRC[s]}<em>${int(count(s))}</em></span></button>`).join('')}</div>`;
-const chips=src=>PICK[src]?`<div class="chips plans" role="group" aria-label="Plan">${PICK[src].map(k=>`<button data-plan="${k}" aria-pressed="${k===pick(src)}">${CHIP[k]}</button>`).join('')}</div>`:'';
+const chips=src=>PICK[src]?`<div class="chips plans" role="group" aria-label="${src==='acc'?'Account':'Plan'}">${PICK[src].map(k=>`<button data-plan="${k}" aria-pressed="${k===pick(src)}">${CHIP[k]}</button>`).join('')}</div>`:'';
 const tools=(add,by)=>`<div class="tools"><button data-act="find" aria-expanded="${ui.find}">${ico('search')}Search</button><button data-act="filt" aria-expanded="${ui.filt}">${ico('filter')}Filter</button>${add?`<button data-act="add">${ico('plus')}Add trade</button>`:''}</div>${ui.find||ui.filt?`<div class="find">${ui.find?`<input id="q" type="search" placeholder="Type a strike or name, like 64000" aria-label="Search trades" value="${esc(ui.q)}">`:''}${ui.filt?`<div class="chips">${[['all','All'],['win','Winners'],['loss','Losers'],['CE','CE'],['PE','PE']].map(f=>`<button data-f="${f[0]}" aria-pressed="${ui.f===f[0]}">${f[1]}</button>`).join('')}</div>${by||''}`:''}</div>`:''}`;
 const total=(v,sub)=>`<div class="total"><span>Total P&amp;L</span><b class="${sgn(v)}">${amt(v)}</b>${sub?`<small>${sub}</small>`:''}</div>`;
 const sgn=v=>v>0?'up':v<0?'down':'', amt=v=>v==null||!isFinite(v)?'...':(v>0?'+':v<0?'\u2212':'')+N2.format(Math.abs(v)), chg=(q,d)=>q&&q.prev?`${amt(q.p-q.prev)} (${pct((q.p/q.prev-1)*100,d)})`:'';
@@ -512,12 +516,12 @@ function warns(){                         // contract list of this page too old,
 /* ---------- Watchlist: the judge, prices, the options it can buy next ---------- */
 function judge(){                         // what the paper account holds, what it sells, and what it takes next: CE, PE or nothing. same limits as account()
   const a=account(),A=a.used.filter(u=>!u.t.outT),V=['og','ride','pump','pe'].flatMap(k=>PLAN[k].idx.map(s=>({k,...look(k,s)}))),late=V[0].c.late,sure=v=>v.hit||v.k==='og'&&late,move=v=>Math.abs(v.c.x/v.c.pc-1);
-  const goes=u=>V.some(v=>v.o===u.t&&(v.sell||v.maybe)),out=A.filter(goes),stay=A.filter(u=>!goes(u)),gain=out.reduce((v,u)=>v+(u.net||0),0),free=a.free+gain+out.reduce((v,u)=>v+u.t.inP*u.t.qty*u.n,0),most=a.most+gain*RULE.risk;      // a trade sold at the same check makes room for a new one
+  const goes=u=>V.some(v=>v.o===u.t&&(v.sell||v.maybe)),out=A.filter(goes),stay=A.filter(u=>!goes(u)),gain=out.reduce((v,u)=>v+(u.net||0),0),free=a.free+gain+out.reduce((v,u)=>v+cost(u.t.inP*u.t.qty*u.n),0),most=a.most+gain*RULE.risk;      // a trade sold at the same check makes room for a new one
   const buys=[],H=stay.map(u=>planOf(u.t));let big='',room=free;
   for(const v of V.filter(v=>v.buy).sort((x,y)=>!sure(x)-!sure(y)||(x.k!=='og')-(y.k!=='og')||move(y)-move(x))){
     if(rides(v.k)&&H.some(rides)){v.why='Only one CE at a time';continue}if(v.k==='pe'&&H.length){v.why='CE first';continue}
-    const p=live.q[v.c.plan?.tok]?.p,one=p*RULE.pay*lot(v.c.plan||{}),half=one*RULE.stop;if(half>most||one>room){v.why='Costs too much for the account now';big||=`${IX[v.s].n} ${side(v.k)} costs too much`;continue}
-    const n=!p?0:rides(v.k)&&move(v)>=RULE.best?Math.max(1,Math.min(Math.floor(room/one),Math.floor(most/half))):1;buys.push({...v,sure:!!sure(v),n});H.push(v.k);room-=one*n||0}
+    const p=live.q[v.c.plan?.tok]?.p,one=p*RULE.pay*lot(v.c.plan||{}),half=one*RULE.stop;if(half>most||cost(one)>room){v.why='Costs too much for the account now';big||=`${IX[v.s].n} ${side(v.k)} costs too much`;continue}
+    let n=!p?0:rides(v.k)&&move(v)>=RULE.best?Math.max(1,Math.min(Math.floor(room/one),Math.floor(most/half))):1;if(p)n-=cost(n*one)>room;buys.push({...v,sure:!!sure(v),n});H.push(v.k);room-=n?cost(one*n):0}
   return{a,A,V,buys,big,sell:V.filter(v=>v.sell&&A.some(u=>u.t===v.o)),maybe:V.filter(v=>v.maybe&&A.some(u=>u.t===v.o)),next:V.filter(v=>v.k!=='og').map(v=>v.next).filter(Boolean).sort()[0]};
 }
 function judgeCard({a,A,V,buys,big,sell,maybe,next}){
@@ -626,7 +630,12 @@ const shade=(v,m,top=1)=>`rgba(${v>0?'91,185,116':'239,107,100'},${(.28+(top-.28
 const won=L=>L.length?Math.round(L.filter(t=>net(t)>0).length/L.length*100)+'% won':'No trades';
 function vStats(){
   const src=srcOf(s=>closed(s).length);
-  return tabs(src,s=>closed(s).length)+chips(src)+results(src,pick(src));
+  return tabs(src,s=>closed(s).length)+chips(src)+(src==='acc'?twoBox(pick(src)):'')+results(src,pick(src));
+}
+const TWO='The same rules, only Ride and Pump CE do not buy at 3:15 PM. In the 17-year test those late buys lost money. Not proven, so both accounts run side by side.';
+function twoBox(k){                       // both paper accounts next to each other
+  const row=(n,a)=>{const v=a.value-S.cap;return [n,rs(a.value),v?sgn(v):'',many(a.used.length,'trade')]};
+  return figs([row('Judge',account()),row('Judge 2',account(1))])+(k==='a2'?`<p class="sub" style="margin:8px 0 14px;font-size:14px">${TWO}</p>`:'');
 }
 const NOPROOF={pump:'Not proven: the six best of its 221 trades made all of the profit.',pe:'Not proven: the six best of its 127 trades made most of the profit, and the same idea lost money on US markets.'};
 const seg=(n,a,v,label)=>`<div class="seg" data-seg="${n}"${label?` role="group" aria-label="${label}"`:''}>${a.map(x=>`<button type="button" data-v="${x[0]}" aria-pressed="${x[0]===v}">${x[1]}</button>`).join('')}</div>`;
@@ -634,8 +643,8 @@ function vPast(){                         // old prices only, kept away from you
   const k=pick('test'),view=S.ui.view==='list'?'list':'res';
   return chips('test')+(k==='acc'?pastJudge():`<div class="sw" style="margin:0 0 14px">${seg('view',[['res','Results'],['list','Trades']],view,'Show')}</div>`+(view==='list'?tradeList('test',k):results('test',k)));
 }
-const pastJudge=()=>`<div class="total"><span>Average a year on ${rs(200000)}</span><b class="up">+${rs(183553)}</b><small>168 start months since 2010, 3 years each</small></div>
-  ${figs([['Trades won','40%'],['Win size to loss size','2.8\u00a0:\u00a01'],['Middle result a year','+'+rs(138163)],['Trades per week','0.8'],['In loss after 1 year','10%','','of the starts'],['In loss after 3 years','1 of 168','','of the starts'],['Usual fall from the top','25%'],['Worst fall from the top','46%','down'],['Lowest account value',rs(108791)],['Biggest loss in one trade',rs(-126281),'down'],['If wins get 30% smaller','+'+rs(53464)+' a year','','worst fall 57%'],['If wins get half as big','+'+rs(2814)+' a year','','worst fall 73%']])}
+const pastJudge=()=>`<div class="total"><span>Average a year on ${rs(200000)}</span><b class="up">+${rs(181320)}</b><small>168 start months since 2010, 3 years each</small></div>
+  ${figs([['Trades won','40%'],['Win size to loss size','2.8\u00a0:\u00a01'],['Middle result a year','+'+rs(136161)],['Trades per week','0.8'],['In loss after 1 year','10%','','of the starts'],['In loss after 3 years','None','','of 168 starts'],['Usual fall from the top','25%'],['Worst fall from the top','38%','down'],['Lowest account value',rs(134980)],['Biggest loss in one trade',rs(-124458),'down'],['If wins get 30% smaller','+'+rs(53069)+' a year','','worst fall 57%'],['If wins get half as big','+'+rs(2426)+' a year','','worst fall 74%'],['Judge 2','+'+rs(207371)+' a year','','no CE at 3:15 PM, worst fall 36%']])}
   <p class="sub" style="margin-top:14px;font-size:14px">Old results do not promise future profit. That is why it runs on paper first.</p>`;
 function results(src,k){
   const L=closed(src,k);
@@ -691,6 +700,7 @@ function vMore(){
 }
 const HOW=[
   ['The judge',()=>`It decides what the ${rs(S.cap)} paper account takes: CE, PE or nothing. CE: the OG plan, and one more CE at a time, Ride or Pump CE. PE: one Fall PE at a time, always 1 lot, only when no CE is open. Same check: OG plan first, then the bigger move. BTST is practice. No hedge, it lost money in the test.`],
+  ['Judge 2',()=>TWO+` In the test it made ${rs(207371)} a year on ${rs(200000)}, the judge ${rs(181320)}. See Stats and History.`],
   ['Money rules',()=>`Half of the account, ${rs(S.cap/2)}, is locked and never used, so it cannot go to zero. A buy may cost at most 16% of the account, so a normal stop costs about 8%, ${rs(S.cap*RULE.risk)} at the start. After a bad opening gap it can be more. Up to three trades can be open at once. A normal trade is 1 lot. The best setup (up 1.5% or more) gets as many lots as these two limits allow.`],
   ['OG plan',()=>'Bank Nifty CE. Buys at 3:15 PM when Bank Nifty is above its highest price of the last 20 days, had no close above that line in 10 days, and VIX closed below 20. Sells on trading day 5.'],
   ['BTST and Ride',()=>'Checked every hour from 10:15 AM to 3:15 PM. Buys a CE at the first check where Nifty or Bank Nifty is more than 1% above the last close and above its 50-day average. BTST sells the next trading day. Ride sells on the first weak day (below the last close at 3:15 PM), or after 10 trading days, or 3 days before expiry. On a day that began with an open trade, only the 3:15 PM check can buy again. Bought and stopped on the same day: no new buy that day.'],
@@ -704,7 +714,7 @@ const HOW=[
 const vHow=()=>HOW.map(([t,f])=>`<details><summary>${t}</summary><p>${f()}</p></details>`).join('');
 function funds(){
   const a=account(),d=a.value-S.cap;
-  sheet('Funds',`<p class="big">${rs(a.value)}</p><p class="sub">Paper account, no real money. Prices are 1% worse than the market, 2% at a stop, like real orders.</p>${dl([['Opening balance',rs(S.cap)],['Profit or loss',`<span class="${col(d)}">${pl(d)}</span>`],['In trades now',rs(a.used.reduce((v,u)=>v+(u.t.outT?0:u.t.inP*u.t.qty*u.n),0))],['Free for new trades',rs(a.free)],['Locked, never used',rs(a.lock)],['A normal stop can cost about',rs(a.most)]])}<div class="btns"><button class="btn" data-act="cap">Change opening balance</button></div>`,'funds');
+  sheet('Funds',`<p class="big">${rs(a.value)}</p><p class="sub">Paper account, no real money. Prices are 1% worse than the market, 2% at a stop, like real orders.</p>${dl([['Opening balance',rs(S.cap)],['Profit or loss',`<span class="${col(d)}">${pl(d)}</span>`],['In trades now',rs(a.used.reduce((v,u)=>v+(u.t.outT?0:cost(u.t.inP*u.t.qty*u.n)),0))],['Free for new trades',rs(a.free)],['Locked, never used',rs(a.lock)],['A normal stop can cost about',rs(a.most)]])}<div class="btns"><button class="btn" data-act="cap">Change opening balance</button></div>`,'funds');
 }
 const VIEW={watch:vWatch,portfolio:vPortfolio,history:vHistory,stats:vStats,more:vMore,past:vPast,how:vHow};
 function render(soft){
@@ -728,7 +738,7 @@ const dl=a=>`<dl class="list" style="margin-top:12px">${a.filter(Boolean).map(r=
 const seen={};
 function detail(id,one){                  // one: show 1 lot, also when the judge took more
   const raw=byId(id);if(!raw)return dlg.close();
-  const A=raw.src==='paper'&&raw.inP!=null&&account(),u=A&&A.used.find(x=>x.t===raw),no=A&&A.skip.find(x=>x.t===raw),t=u&&!one?held(u):raw,k=planOf(raw),test=raw.src==='test';
+  const A=(raw.src==='paper'||raw.src==='two')&&raw.inP!=null&&account(raw.src==='two'),u=A&&A.used.find(x=>x.t===raw),no=A&&A.skip.find(x=>x.t===raw),t=u&&!one?held(u):raw,k=planOf(raw),test=raw.src==='test';
   const o=!t.outT,p=net(t),x=o?ltp(t):t.outP,L=lot(t),g=(x-t.inP)*t.qty,ch=charges(t.inP,x,t.qty,t.why==='exp'),a=o&&raw.src==='paper'&&k&&look(k,t.sym),say=a&&a.o===raw?sayOf(k,a):'';
   if(!seen[id]){seen[id]=1;loadChart(raw)}
   const facts=test?[['Bought',num(t.inP),'',`${fday(t.inT.slice(0,10),1)}, ${ftime(t.inT.slice(11))}, estimated`],['Sold',num(t.outP),'',`${fday(t.outT.slice(0,10),1)}${t.why==='stop'?'':', 3:16 PM, estimated'}`],['Why sold',{stop:'Stop hit, half the premium',next:'Next trading day',weak:'First weak day, or 10 days over'}[t.why]||'5 trading days over'],[(t.sym==='NIFTY'?'Nifty':'Bank Nifty')+' when bought',num(t.idx)],['Premium move',pct((t.outP/t.inP-1)*100)],['VIX close before',num(t.vix)]]

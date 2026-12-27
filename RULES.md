@@ -6,9 +6,26 @@ Data to 24 Dec 2026. Nifty and Bank Nifty options, buying only. **Paper trades o
 - New: **a judge**. At every check it decides for the ₹2 lakh paper account: **CE, PE or no trade.**
 - **No hedge.** I tested 32 ways to hedge or to sell early. None of them earned clearly more.
 - New on 26 Dec, before the first trade: **the SL is looked at every 30 minutes**, and **paper prices are 1% worse than the market**, like real orders. No rule changed.
-- New on 27 Dec, before the first trade: **ChatGPT and Gemini reviewed everything, 87 points.** I tested every point. The script, the tracker and the 17-year test are repaired, see the next part. No rule changed.
+- New on 27 Dec, before the first trade: **ChatGPT and Gemini reviewed everything two times**, first for bugs (87 points), then for a better strategy (42 points and 9 ideas). I tested all of it. Script, tracker and 17-year test are repaired. No rule of the judge changed.
+- **One idea is better in the test. It runs as a second paper account, Judge 2**, see the next part.
 
-## Reviewed by ChatGPT and Gemini, 27 December 2026
+## Judge 2, the second paper account
+
+The same rules and the same ₹2,00,000. The only difference: **Ride and Pump CE do not buy at the 3:15 PM check.**
+
+| ₹2,00,000, 168 start months, 3 years each | Judge | Judge 2 |
+|---|---|---|
+| Average a year | ₹1,81,320 | **₹2,07,371** |
+| Middle result a year | ₹1,36,161 | **₹1,57,035** |
+| Worst fall from the top | 38% | 36% |
+| Average a year with 2.5% worse prices | ₹1,22,225 | **₹1,50,260** |
+
+- Why: in 17 years the judge bought these CEs 92 times at 3:16 PM. Only 27% won, and together they lost ₹73,440 (1 lot each). The 486 earlier buys won 40% and made ₹18,03,496.
+- It was better in all four periods and in 98% of 20,000 drawn histories (always 1 lot).
+- **Not proven.** About 40 versions were tried on the same old years. So it only runs next to the judge, without phone alerts. You see it in the tracker under Stats and History, and in the chat of the 3:15 PM check.
+- None of the other changes was better. Some were worse, some made no difference, some only bought more lots. All of them: `IDEAS_ANSWER.md` in `everything_else.zip`.
+
+## Reviewed for bugs by ChatGPT and Gemini, 27 December 2026
 
 | 87 points | |
 |---|---|
@@ -17,18 +34,20 @@ Data to 24 Dec 2026. Nifty and Bank Nifty options, buying only. **Paper trades o
 | Confirms my sums | 1 |
 | Wrong | 7 |
 
-- **Live script:** 14 real faults found and repaired. For example an SL alert that could get lost when prices came late.
+- **Live script:** 14 real faults found and repaired in the first round, 3 more in the second. For example an SL alert that could get lost when prices came late.
 - **17-year test:** strikes, SL times, short market days and the volume filter now work like in the live script. Buys since 2021 cost 2% more in the test, because my price estimate was too cheap there.
 - **No future data needed:** with buy prices that know nothing of the running day, the result is not lower.
 
 | | Old test | Repaired test |
 |---|---|---|
-| Judge, average a year with ₹2 lakh | ₹1,96,935 | **₹1,83,553** |
-| Worst fall from the top | 38% | **46%** |
-| In loss after 3 years | None | 1 of 168 starts |
+| Judge, average a year with ₹2 lakh | ₹1,96,935 | **₹1,81,320** |
+| Worst fall from the top | 38% | 38% |
+| In loss after 3 years | None | None |
 | ₹2,00,000 from January 2010 | ₹61,47,937 | **₹59,48,113** |
 
-Every point with its answer: `REVIEW_ANSWER.md` in `everything_else.zip`. All numbers below are from the repaired test, unless it says "old test".
+Exactly the strikes of the live script in all years, no other strike instead: ₹1,74,437 a year, and ₹74,46,607 from January 2010. So the result does not hang on the strikes of old years.
+
+Every point with its answer: `REVIEW_ANSWER.md` in `everything_else.zip`. All numbers below are from the repaired test, unless it says "old test". Old premiums are scaled to one price level: Nifty 25,526 and Bank Nifty 62,977.
 
 ## The judge
 
@@ -41,7 +60,8 @@ Every point with its answer: `REVIEW_ANSWER.md` in `everything_else.zip`. All nu
 | Everything else | **No trade** |
 
 - Below the 50-day average a CE also needs a VIX close under 20 the evening before.
-- Several signals at the same check: the OG plan goes first, then the bigger move.
+- Several signals at the same check: the OG plan goes first, then the bigger move, up or down. If both are equal, Nifty first.
+- A trade that the judge skips runs on as practice. As long as it runs, that plan gives no new signal on that name.
 - An open PE does not stop a new CE.
 - A trade is skipped when its stop could cost too much, or when free money is too low.
 - BTST stays practice. It only works with very good fills.
@@ -54,11 +74,11 @@ Every point with its answer: `REVIEW_ANSWER.md` in `everything_else.zip`. All nu
 | One stop may cost at most | 8% of the account, ₹16,000 at the start |
 
 - With ₹2 lakh a best setup is nearly always 1 lot too. Since 2022 more lots fitted only 6 times out of 40. More lots come when the account grows.
-- Bank Nifty CE is skipped when it is too costly. Since 2022 that was 27% of its signals.
+- Bank Nifty CE is skipped when it is too costly. Since 2022 that was 26% of its signals.
 - In other words: one buy may use at most 16% of the account. A normal SL then costs about 8% of it.
 - **The limit is not perfect.** If the price opens far below the stop, the loss is bigger. Worst trades in 17 years: Ride lost 68% of the money paid, Fall PE 91%, Pump CE 99%.
 - **The limit is for one trade.** An OG trade, one Ride or Pump CE and one Fall PE can be open together. If all three hit the SL, about 25% of the account is gone. In 17 years at most 2 were open together.
-- Both limits count closed trades only. An open loss is not taken off before it is sold.
+- Both limits count closed trades only. An open loss is not taken off before it is sold. The buy charges must fit into the free money.
 - Near ₹1,15,000 almost nothing can be bought any more. That is the price of the lock.
 
 ## Is the judge better than before?
@@ -67,35 +87,36 @@ Every point with its answer: `REVIEW_ANSWER.md` in `everything_else.zip`. All nu
 
 | | Before: OG + Ride | Judge |
 |---|---|---|
-| **Average a year** | ₹1,34,393 | **₹1,83,553** |
-| Middle result a year | ₹1,05,497 | ₹1,38,163 |
-| **In loss after 1 year** | 19% of starts | **10% of starts** |
-| In loss after 3 years | None | 1 of 168 starts |
-| Usual / worst fall from the top | 24% / 37% | 25% / 46% |
-| Lowest account value | ₹1,28,623 | ₹1,08,791 |
-| Biggest loss in one trade | ₹83,525 | ₹1,26,281 |
+| **Average a year** | ₹1,30,901 | **₹1,81,320** |
+| Middle result a year | ₹1,02,920 | ₹1,36,161 |
+| **In loss after 1 year** | 21% of starts | **10% of starts** |
+| In loss after 3 years | 2% of starts | None |
+| Usual / worst fall from the top | 25% / 36% | 25% / 38% |
+| Lowest account value | ₹1,29,459 | ₹1,34,980 |
+| Biggest loss in one trade | ₹82,319 | ₹1,24,458 |
 | Trades a week | 0.6 | 0.8 |
 
 The 168 starts overlap, so they are not 168 separate tests. Blocks that do not overlap:
 
 | ₹2,00,000 became | 2010-12 | 2013-15 | 2016-18 | 2019-21 | 2022-24 | Jan 2024 to Dec 2026 |
 |---|---|---|---|---|---|---|
-| Value of a contract as today | ₹7,77,299 | ₹8,03,943 | ₹4,50,394 | ₹15,25,748 | ₹4,04,649 | ₹5,30,635 |
+| Value of a contract as today | ₹7,68,098 | ₹7,96,078 | ₹4,37,672 | ₹15,07,200 | ₹4,15,443 | ₹5,26,150 |
+| Judge 2, the same | ₹7,88,550 | ₹12,37,665 | ₹5,17,869 | ₹16,02,625 | ₹4,27,384 | ₹5,09,986 |
 | Real lots of these years | ₹4,85,093 | ₹5,85,520 | ₹3,18,882 | ₹9,39,752 | ₹2,76,519 | ₹4,16,026 |
 
-**The judge's own trades, 17 years, 1 lot each:** 730 trades, 40% won, average win ₹21,292, average loss ₹7,630, so 2.8 : 1. Before: 545 trades, 41% won, 2.9 : 1. It earns more because it trades more, not because each trade is better.
+**The judge's own trades, 17 years, 1 lot each:** 730 trades, 40% won, average win ₹20,992, average loss ₹7,525, so 2.8 : 1. Before: 545 trades, 41% won, 2.9 : 1. It earns more because it trades more, not because each trade is better.
 
 **Where the judge is not better**
 
 - One account from January 2010, never reset, real lots of each year, ended at ₹59,48,113. Before the judge: ₹67,82,818. Worst fall 29% against 31%.
-- Accounts started in 2025 or 2026 did a bit worse with it. Middle value on 24 Dec 2026: ₹3,14,727 against ₹3,47,096 for 2025, ₹3,11,526 against ₹3,50,533 for 2026.
-- The one start in loss after 3 years was August 2014. It fell to ₹1,08,791 and stood at ₹1,31,651 after 3 years. So close to the locked ₹1,00,000 only 35 trades fitted in, not the usual 120.
-- If wins are only half as big in the future, 55% of starts are in loss after 3 years. Before: 49%.
+- Accounts started in 2025 or 2026 did a bit worse with it. Middle value on 24 Dec 2026: ₹3,13,125 against ₹3,46,104 for 2025, ₹3,06,314 against ₹3,48,649 for 2026.
+- **The very worst numbers hang on small things.** With prices only 1.5% higher the worst fall is 46%, not 38%: the start of August 2014 then falls to ₹1,08,584 and can hardly buy any more, because ₹1,00,000 is locked.
+- If wins are only half as big in the future, 58% of starts are in loss after 3 years. Before: 52%.
 
 | If the future is weaker | Average a year | Worst fall | In loss after 3 years |
 |---|---|---|---|
-| Wins 30% smaller | ₹53,464 | 57% | 8% of starts |
-| Wins half as big | ₹2,814 | 73% | 55% of starts |
+| Wins 30% smaller | ₹53,069 | 57% | 7% of starts |
+| Wins half as big | ₹2,426 | 74% | 58% of starts |
 
 **Real one-minute prices** (run before the repair of 27 Dec)
 
@@ -113,8 +134,10 @@ The judge's rules on every market day. Real premiums, real lot sizes and real ch
 | Case | Money on 24 Dec 2026 |
 |---|---|
 | **The judge's rules** | **₹59,48,113** (22.1% a year) |
+| Judge 2, no Ride or Pump CE buy at 3:15 PM | ₹76,35,006 |
+| Exactly the strikes of the live script in all years | ₹74,46,607 |
 | 30% income tax plus 4% cess paid every year | ₹26,67,805 |
-| Never more than 1% of what traded in that option that day | ₹47,57,391 |
+| Never more than 1% of what traded in that option that day | ₹47,33,190 |
 | Every buy before 3:15 PM 5% dearer than my estimate | ₹25,86,422 |
 | Never more than 5 lots | ₹20,70,759 |
 | The 10 best of 734 trades missed | ₹11,89,502 |
@@ -210,7 +233,7 @@ All 2,117 rows together are only 1,393 different buys on 969 days, because sever
 
 | Average trade, 1 lot | OG plan | BTST | Ride | Pump CE | Fall PE |
 |---|---|---|---|---|---|
-| The move earned | ₹17,423 | ₹3,643 | ₹7,416 | ₹6,444 | ₹6,242 |
+| Everything else earned (the move, volatility) | ₹17,423 | ₹3,643 | ₹7,416 | ₹6,444 | ₹6,242 |
 | **Time decay took** | **-₹5,282** | **-₹1,325** | **-₹2,903** | **-₹2,602** | **-₹2,257** |
 | Charges and 1% worse prices took | -₹965 | -₹804 | -₹835 | -₹731 | -₹521 |
 | Left | ₹11,176 | ₹1,513 | ₹3,678 | ₹3,111 | ₹3,464 |
@@ -218,7 +241,7 @@ All 2,117 rows together are only 1,393 different buys on 969 days, because sever
 - All 2,117 trades together: out of every ₹100 the moves earned, decay took ₹37 and charges ₹14. ₹49 stayed.
 - Decay gets much faster near expiry. A Nifty CE 1.7% above the price loses about 3% of its premium a day with 30 days left, 7% with 15 days, 31% with 5 days. That is why the plans buy 15 days or more and sell after a few days.
 - I tried 25 rules with Greeks: IV, IV against VIX, delta, decay and days to expiry, for each plan. **None picked better trades.** So nothing was added.
-- Worked out with the Black-Scholes formula and 6.5% interest. With 5% or 8% the picture is the same.
+- This split comes from a model, not from the exchange. Worked out with the Black-Scholes formula and 6.5% interest. With 5% or 8% the picture is the same.
 
 ## Big days of 2% or more
 
@@ -229,7 +252,7 @@ March 2010 to 24 Dec 2026, close to close.
 | Up 2% or more | 374 | 204 | 240 |
 | Down 2% or more | 346 | 0 | 33 |
 
-Of the 33 falls, a PE was open before the day on 20. On the other 13 it was bought at 3:16 PM of that day, when most of the fall was over.
+Of the 33 falls, a PE was open before the day on 20. On the other 13 it was bought at 3:16 PM of that day, when most of the fall was over. The judge itself held a PE before the day on 15.
 
 Example: on 3 Nov 2026 Pump CE bought the BANKNIFTY NOV 56500 CE at about 400 (estimated). It sold on 13 Nov at about 4,607.
 
@@ -268,7 +291,7 @@ Example: on 3 Nov 2026 Pump CE bought the BANKNIFTY NOV 56500 CE at about 400 (e
 - "practice" in an alert: BTST alone, or a trade the judge does not take. It does not count for the ₹2 lakh account.
 - The chat of that check says why it was bought.
 - Every trading day, holidays left out. Prices come from the free Upstox feed.
-- If prices are missing, late or do not fit, the check tries again for about half an hour. It never trades on old prices. If that fails too, no alert comes. The tracker still shows the trade.
+- If prices are missing, late or do not fit, the check tries again for about half an hour. It never trades on old prices, and never on a later price than the check minute. A VIX that is missing at Upstox comes from Yahoo. If that fails too, no alert comes. The tracker still shows the trade.
 - **The SL is looked at every 30 minutes.** So that alert can come about 30 minutes late. The time in it is the real minute. With real money the SL must be an order at the broker.
 - **Paper prices are 1% worse than the market**, like real orders and like the 17-year test: 1% more at the buy, 1% less at the sale, 2% less at an SL. The open profit or loss uses the plain market price.
 - Every check loads `check.py` from the GitHub page and runs it only if it is exactly the tested version. If it is missing or changed, the check uses its own copy.
@@ -388,8 +411,9 @@ No limit made the falls smaller. So the rule stays.
 
 - Ride was profitable in 2010-15, 2016-21 and 2022-26. Its win rate: 43%, 40%, 39%.
 - Buy levels from 0.5% to 1.5% all made money over 17 years. 1% is not one lucky setting.
-- Drawing the 17 years again 20,000 times in whole blocks of 4 weeks, 1 lot: Ride made between ₹88,233 and ₹2,26,628 a year in 90% of cases, the judge between ₹96,718 and ₹2,44,372. Neither ended in loss. Pump CE did in 4% and Fall PE in 3% of cases.
-- Buy prices without any future data: the judge made ₹2,10,462 a year, so not less.
+- Drawing the 17 years again 20,000 times in whole blocks of 4 weeks, 1 lot: Ride made between ₹88,233 and ₹2,26,628 a year in 90% of cases, the judge between ₹95,300 and ₹2,40,864. Neither ended in loss. Pump CE did in 4% and Fall PE in 3% of cases.
+- Buy prices without any future data: the judge made ₹2,07,456 a year, so not less.
+- A buy 2 or 3 minutes after the check gives the same result, for Ride ₹1,55,416 and ₹1,54,992 a year. So a late look at the phone does not matter much.
 - 1,125 other settings were tried by an optimizer. Tuned on old years, they earned less than Ride in the years after.
 - Real one-minute prices of 2016-20 show the same picture.
 - A fresh ₹2 lakh started in any month since January 2021 was in profit on 24 Dec 2026, with the judge too.
@@ -397,7 +421,10 @@ No limit made the falls smaller. So the rule stays.
 **Against it**
 
 - The plans were picked out of about 21 lakh versions, the judge out of about 140 more. That makes past results look better than the future will be.
-- In the 17-year test, option prices inside the day are **estimated** from the real low, high and close of that option on that day. I checked 238 CE buys against real minute prices. On average the estimate was right (-0.1%), but one single buy was off by 4%, the worst by 41%. Buys before 3:15 PM since 2021 were 1.4% too cheap, so they now cost 2% more in the test. 135 PE buys: +0.8% on average, off by 1.4%.
+- In the 17-year test, option prices inside the day are **estimated** from the real low, high and close of that option on that day. I checked 238 CE buys against real minute prices. On average the estimate was right (-0.1%), but one single buy was off by 4%, the worst by 41%. Buys before 3:15 PM since 2021 were 1.4% too cheap, so they now cost 2% more in the test. 135 PE buys: +0.8% on average, off by 1.4%. Only 147 of these CEs and 90 of these PEs are exactly the option of the rule, since 2021 only 24 and 13.
+- The SL price inside the day is taken as half of the premium. On real minute prices the first price was 0.2% lower on average, 14% at worst (7,985 cases).
+- Since 2024 a best setup (1.5% up or more) wins as often as a normal one, 35%. Per rupee paid it still made more. Only 23 trades.
+- Fall PE lost ₹78,610 in 2010-17 with 34 trades. All its profit came after that.
 - The 10 best Ride trades made 53% of all its profit.
 - Prices matter a lot. With 2.5% worse prices on each side BTST keeps only ₹31,297 a year and Ride ₹1,13,951.
 - The judge's account from 2010, with the real lots of each year, lost money in 7 of 17 years: 2011 -12%, 2013 -1%, 2015 -2%, 2018 -11%, 2024 -15%, 2025 -3%, 2026 -6%.
@@ -415,6 +442,6 @@ No limit made the falls smaller. So the rule stays.
 
 - `tracker.html`: the tracker with the judge, live paper trades, live Greeks and all past trades
 - `check.py`: the script of the hourly check and of the SL check, exactly as it runs
-- `everything_else.zip`: answers to the reviews, audit report, GitHub tools, all 2,117 past trades, printed results of every test, test scripts
+- `everything_else.zip`: answers to both rounds of reviews, audit report, GitHub tools, all 2,117 past trades, printed results of every test, test scripts
 
 Price sources: [Nifty options by the minute, 2017-20](https://zenodo.org/records/10899828), [options by the minute, 2021-26](https://huggingface.co/datasets/thetrademarkk/india-index-options-1m), [223 published strategies](https://github.com/sachin80d/all-common-nifty-strategy-backtests)
