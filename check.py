@@ -2,7 +2,7 @@ import sys,time,json,csv,datetime as dt,urllib.request as U,urllib.parse
 START='2026-12-28'; API='https://api.upstox.com/v'; CHK='10:15 11:15 12:15 13:15 14:15 15:15'.split(); SLOTS=['09:15']+CHK; HALF=[h[:3]+'45' for h in SLOTS]
 HOL=set('2026-12-25 2027-01-26 2027-03-10 2027-03-22 2027-03-26 2027-04-14 2027-04-15 2027-04-19 2027-05-17 2027-06-16 2027-10-29'.split()); SHORT={'2026-11-08','2027-10-29'}
 PAY,GET,HIT=1.01,.99,.98
-UP=.01; BEST=.015; CALM=20; LOW=14; CAP=200000; LOCK=100000; RISK=.08
+UP=.01; BEST=.015; CALM=20; LOW=14; CAP=200000; LOCK=100000; RISK=.08; SIZE=.04
 BOOK=BOOK2=(START,CAP,{})
 IX={'NIFTY':('Nifty','NSE_INDEX|Nifty 50',100),'BANKNIFTY':('Bank Nifty','NSE_INDEX|Nifty Bank',500)}
 PL={'og':('OG plan',['BANKNIFTY'],5,'time'),'quick':('BTST',list(IX),1,'next'),'ride':('Ride',list(IX),10,'max'),'pump':('Pump CE',list(IX),10,'max'),'pe':('Fall PE',list(IX),5,'time')}
@@ -84,13 +84,13 @@ def month(d):
         while D8(x).weekday()!=1: x=add(x,-1)
         while not opened(x): x=add(x,-1)
         if gap(d,x)>=15: return x
-def pick(p,s,d,cp):
+def pick(p,s,d,cp,two=0):
     x=month(d); E=sorted(CON.get(s,{}))
     if x>=TODAY:
         e=next((e for a,e in enumerate(E) if e[:7]==x[:7]<(E+[''])[a+1][:7]),'')
         if not e or abs(gap(e,x))>4 or len(CON[s][e])<60: raise ValueError('the contract list is not complete')
         x=e
-    k=int(p*(1.015 if cp=='CE' else .985)/IX[s][2]+.5)*IX[s][2]; tok,lot=CON.get(s,{}).get(x,{}).get((k,cp),('',0))
+    k=int(p*((1.015,.985),(1.02,.98))[two][cp=='PE']/IX[s][2]+.5)*IX[s][2]; tok,lot=CON.get(s,{}).get(x,{}).get((k,cp),('',0))
     return dict(exp=x,tok=tok,lot=lot,name=f'{s} {D8(x):%b} {k} {cp}'.upper())
 def sellday(pl,s,sig,exp):
     D=DAYS[s]; i=[x[0] for x in D].index(sig)
@@ -114,9 +114,9 @@ counts=lambda pl:pl!='quick'
 def run(pl,s,two=0):
     D=DAYS[s]; N=[x[0] for x in D]; L=[]; sold=''; k=next((i for i,d in enumerate(N) if d>=max(START,N[-26 if pl=='quick' else -40])),len(N))
     while k<len(N):
-        d=N[k]; h=next((h for h in (CHK[-1:]*(not two) if late(pl) or d==sold else CHK[:-1] if two else CHK) if signal(pl,s,k,AT[s].get(d,{}).get(h))),None)
+        d=N[k]; h=next((h for h in (CHK[-1:] if late(pl) else CHK[-1:]*(not two) if d==sold else CHK[:-1] if two else CHK) if signal(pl,s,k,AT[s].get(d,{}).get(h))),None)
         if h:
-            t=dict(pl=pl,s=s,sig=d,h=h,up=AT[s][d][h]/D[k-1][2]-1,**pick(AT[s][d][h],s,d,'PE' if pl=='pe' else 'CE')); end=t['end']=sellday(pl,s,d,t['exp']); L.append(t)
+            t=dict(pl=pl,s=s,sig=d,h=h,up=AT[s][d][h]/D[k-1][2]-1,**pick(AT[s][d][h],s,d,'PE' if pl=='pe' else 'CE',two)); end=t['end']=sellday(pl,s,d,t['exp']); L.append(t)
             if not t['tok'] and t['exp']>=TODAY: k+=1; continue
             if t['tok']: follow(t,minutes(t['tok'],d,min(end[0],TODAY) if end else TODAY),end)
             sold=t['off'][0] if 'off' in t else end[0] if end and end[0]<TODAY else ''
@@ -131,16 +131,16 @@ def inr(v,plus=0):
 def gain(t,x): q=t['lot']*(t.get('n') or 1); b=t['buy']; f=40+.0003563*(b+x)*q; return (x-b)*q-(f*1.18+.00003*b*q+.0015*x*q)
 net=lambda g,k:inr(sum(gain(t,t[k]) for t in ([t for t in g if t.get('n')] or g[:1])),1)
 cost=lambda v:v+(20+.0003563*v)*1.18+.00003*v
-def account(A,K=0):
+def account(A,K=0,two=0):
     K=K or BOOK; T=sorted((t for t in A if counts(t['pl']) and t['exp']>K[0]),key=lambda t:(t.get('at',(t['sig'],buyat(t['h']))),t['pl']!='og',-abs(t['up']))); used=[]
     held=lambda t,x:'off' not in t or t['off']>x or t['off']==x and t['why']=='stop'; worth=lambda x:K[1]+sum(gain(t,t['out']) for t in used if not held(t,x)); cash=lambda x:worth(x)-sum(cost(t['buy']*t['lot']*t['n']) for t in used if held(t,x))
     for t in T:
         if 'buy' not in t: continue
-        one=t['buy']*t['lot']; x=t['at']; room=cash(x)-LOCK; most=worth(x)*RISK; ride=rides(t['pl']); has=[u['pl'] for u in used if held(u,x)]; n=K[2].get((t['pl'],t['s'],t['sig']))
+        one=t['buy']*t['lot']; x=t['at']; room=cash(x)-LOCK*(not two); most=worth(x)*RISK; ride=rides(t['pl']); has=[u['pl'] for u in used if held(u,x)]; n=K[2].get((t['pl'],t['s'],t['sig']))
         no='' if n else 'another CE was open' if ride and any(map(rides,has)) else 'a CE was open' if t['pl']=='pe' and any(p!='pe' for p in has) else 'another PE was open' if t['pl']=='pe' and has else f'its stop could cost more than {inr(most)}' if one/2>most else 'free money is too low' if cost(one)>room else ''
         if no or n==0: t['no']=no or 'skipped before'
         else:
-            if not n: n=max(1,int(min(room//one,most//(one/2)))) if ride and t['up']>=BEST else 1; n-=cost(n*one)>room
+            if not n: n=max(1,int(min(room//one,(most if ride and t['up']>=BEST else worth(x)*SIZE*two)//(one/2)))); n-=cost(n*one)>room
             t['n']=n; used.append(t)
     return sum(gain(t,t.get('out',t['now'])) for t in used)+K[1],max(0,cash(('9',''))-LOCK),worth(('9',''))*RISK,[t for t in T if 'buy' not in t and t['exp']<TODAY]
 def lots(g): n=sum(t.get('n',0) for t in g); return f"{n} lot{'s' if n>1 else ''}" if n else 'practice'
@@ -172,8 +172,6 @@ def main(sl=False):
         time.sleep(15); [OPT.pop(k) for k in list(OPT) if k[2]==TODAY]
     old=lambda t:t['seen'][0]<TODAY or int(SEE[1][:2])*60+int(SEE[1][3:])-int(t['seen'][1][:2])*60-int(t['seen'][1][3:])>15
     if any('buy' not in t or t['end'] and t['end'][0]==TODAY and slot=='15:15' and 'off' not in t or old(t) for t in L): raise ValueError('the option prices are late')
-    try: two=account([dict(t) for t in A if late(t['pl'])]+[t for pl in PL if rides(pl) for s in PL[pl][1] for t in run(pl,s,1)],BOOK2)[0]
-    except Exception: two=None
     B=[t for t in A if 'buy' in t]; P={s:MIN[s][-1][5] for s in IX}; push=[]; text=[]; value,free,most,lost=account(A)
     for t,w,g in group([t for t in B if t.get('why')=='stop' and t['off']>=frm]): push.append(f"Paper STOP {clock(t['off'][1])}, {lots(g)}: {t['name']} at {t['out']:,.2f} ({w}), {net(g,'out')}"); text+=[f"**Paper STOP hit: {t['name']}** ({w})",f"Sold at {t['out']:,.2f} (market {t['got']:,.2f} − 2%), {day(t['off'][0])} {clock(t['off'][1])}, bought at {t['buy']:,.2f}, {lots(g)}: {net(g,'out')}."]
     for t,w,g in () if sl else group([t for t in B if t.get('why','stop')!='stop' and t['off']>since]): push.append(f"Paper SELL, {lots(g)}: {t['name']} at {t['out']:,.2f} ({w}), {net(g,'out')}"); text+=[f"**Paper SELL: {t['name']}** ({w})",f"Sold at {t['out']:,.2f} (market {t['got']:,.2f} − 1%), {clock(t['off'][1])}, bought at {t['buy']:,.2f}, {lots(g)}: {net(g,'out')}."]
@@ -195,7 +193,9 @@ def main(sl=False):
     if v>=LOW and slot=='09:15' and not sl: text.append(f'No PE today: VIX was {v:.1f}, must be below {LOW}.')
     if J and slot<'15:15' and not sl: text.append('Judge: '+('one CE is open, no second.' if one else 'a CE is still possible.')+(' No PE today.' if v>=LOW else ' One PE is open, no second.' if bear else ' A PE only if the CE is sold.'))
     text.append(f'₹2 lakh paper account (OG plan, one CE, one PE when no CE is open): {inr(value)}. {inr(LOCK)} is locked, {inr(free)} is free for trades. A normal stop may cost about {inr(most)}.'+(f' {len(lost)} older trades are missing in this number.' if lost else ''))
-    if two is not None and slot=='15:15' and not sl: text.append(f'Judge 2, the same without Ride or Pump CE buys at 3:15 PM: {inr(two)}.')
+    if slot=='15:15' and not sl:
+        try: Z=[t for pl in PL if counts(pl) for s in PL[pl][1] for t in run(pl,s,1)]; text.append('Judge 2, the new rule without a lock: '+inr(account(Z,BOOK2,1)[0])+'.'+''.join(f" Open: {lots([t])} {t['name']}, {t['buy']:,.2f} to {t['now']:,.2f}." for t in Z if t.get('n') and 'off' not in t))
+        except Exception: pass
     text+=NOTE; then=clock(SLOTS[i+1]) if i<6 else f'{day(nxt(TODAY))}, 9:15 AM'
     return push,text+[f'Next check {then}.' if sl else f'Next SL check {clock(HALF[i])}, next full check {then}.']
 def alerts(push):

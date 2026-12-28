@@ -7,23 +7,37 @@ Data to 24 Dec 2026. Nifty and Bank Nifty options, buying only. **Paper trades o
 - **No hedge.** I tested 32 ways to hedge or to sell early. None of them earned clearly more.
 - New on 26 Dec, before the first trade: **the SL is looked at every 30 minutes**, and **paper prices are 1% worse than the market**, like real orders. No rule changed.
 - New on 27 Dec, before the first trade: **ChatGPT and Gemini reviewed everything two times**, first for bugs (87 points), then for a better strategy (42 points and 9 ideas). I tested all of it. Script, tracker and 17-year test are repaired. No rule of the judge changed.
-- **One idea is better in the test. It runs as a second paper account, Judge 2**, see the next part.
+- New on 28 Dec: **a new rule without a lock runs as Judge 2**, a second paper account next to the judge, see the next part. It takes the place of the Judge 2 of 27 Dec, which had no trade yet.
 
-## Judge 2, the second paper account
+## Judge 2, the new rule
 
-The same rules and the same ₹2,00,000. The only difference: **Ride and Pump CE do not buy at the 3:15 PM check.**
+A second paper account with its own ₹2,00,000. Same signals and same sell rules as the judge. Since 28 Dec 2026, before its first trade, four things are different:
 
-| ₹2,00,000, 168 start months, 3 years each | Judge | Judge 2 |
+| | Judge | Judge 2, the new rule |
 |---|---|---|
-| Average a year | ₹1,81,320 | **₹2,07,371** |
-| Middle result a year | ₹1,36,161 | **₹1,57,035** |
-| Worst fall from the top | 38% | 36% |
-| Average a year with 2.5% worse prices | ₹1,22,225 | **₹1,50,260** |
+| Locked money | ₹1,00,000 | **None** |
+| Strike | About 1.5% away | **About 2% away** |
+| Lots | 1. Best setup: more | **As many as fit: one stop costs about 4% of the account.** Best setup: 8% |
+| Ride and Pump CE at the 3:15 PM check | Can buy | **Do not buy** |
 
-- Why: in 17 years the judge bought these CEs 92 times at 3:16 PM. Only 27% won, and together they lost ₹73,440 (1 lot each). The 486 earlier buys won 40% and made ₹18,03,496.
-- It was better in all four periods and in 98% of 20,000 drawn histories (always 1 lot).
-- **Not proven.** About 40 versions were tried on the same old years. So it only runs next to the judge, without phone alerts. You see it in the tracker under Stats and History, and in the chat of the 3:15 PM check.
-- None of the other changes was better. Some were worse, some made no difference, some only bought more lots. All of them: `IDEAS_ANSWER.md` in `everything_else.zip`.
+At least 1 lot, as long as its stop stays below 8% of the account. Lots go up when the account grows and down when it falls.
+
+| ₹2,00,000, past test | Judge | Judge 2 |
+|---|---|---|
+| 1 Jan 2025 to 24 Dec 2026, real lots | ₹4,33,387 | **₹7,03,795** |
+| Only 19 June to 30 October 2026 | -₹66,529 | -₹56,418 |
+| Average a year, 168 start months, 3 years each | ₹1,81,320 | **₹2,63,914** |
+| Middle result a year | ₹1,36,161 | **₹2,17,075** |
+| In loss after 1 year (192 start months) | 12% of starts | 14% of starts |
+| In loss after 3 years | None | None |
+| Worst fall from the top | 38% | 38% |
+| Average a year with 2.5% worse prices | ₹1,21,022 | **₹1,74,814** |
+
+- **Per lot it is not better.** With always 1 lot: ₹1,59,671 a year against ₹1,65,131. The gain comes from more lots when the account can carry them.
+- **The lead since 2025 comes from November 2026.** Until the end of October both were nearly equal.
+- Without the lock the account can fall below ₹1,00,000 in a very bad time. Lowest value in the hardest test: ₹76,836.
+- **Not proven.** So it only runs next to the judge, without phone alerts. You see it in the tracker (Portfolio, History, Stats) and in the chat of the 3:15 PM check.
+- Why the lock is gone, what I tried for June to October 2026, and all numbers: `NEW_RULE.md` in `everything_else.zip`.
 
 ## Reviewed for bugs by ChatGPT and Gemini, 27 December 2026
 
@@ -101,7 +115,7 @@ The 168 starts overlap, so they are not 168 separate tests. Blocks that do not o
 | ₹2,00,000 became | 2010-12 | 2013-15 | 2016-18 | 2019-21 | 2022-24 | Jan 2024 to Dec 2026 |
 |---|---|---|---|---|---|---|
 | Value of a contract as today | ₹7,68,098 | ₹7,96,078 | ₹4,37,672 | ₹15,07,200 | ₹4,15,443 | ₹5,26,150 |
-| Judge 2, the same | ₹7,88,550 | ₹12,37,665 | ₹5,17,869 | ₹16,02,625 | ₹4,27,384 | ₹5,09,986 |
+| Judge 2, the same | ₹10,66,225 | ₹11,15,726 | ₹6,17,771 | ₹17,20,850 | ₹3,85,648 | ₹8,26,304 |
 | Real lots of these years | ₹4,85,093 | ₹5,85,520 | ₹3,18,882 | ₹9,39,752 | ₹2,76,519 | ₹4,16,026 |
 
 **The judge's own trades, 17 years, 1 lot each:** 730 trades, 40% won, average win ₹20,992, average loss ₹7,525, so 2.8 : 1. Before: 545 trades, 41% won, 2.9 : 1. It earns more because it trades more, not because each trade is better.
@@ -134,7 +148,8 @@ The judge's rules on every market day. Real premiums, real lot sizes and real ch
 | Case | Money on 24 Dec 2026 |
 |---|---|
 | **The judge's rules** | **₹59,48,113** (22.1% a year) |
-| Judge 2, no Ride or Pump CE buy at 3:15 PM | ₹76,35,006 |
+| Judge 2, the new rule, never more than 5 lots | ₹49,05,565 |
+| Judge 2, never more than 20 lots | ₹1,88,75,822 |
 | Exactly the strikes of the live script in all years | ₹74,46,607 |
 | 30% income tax plus 4% cess paid every year | ₹26,67,805 |
 | Never more than 1% of what traded in that option that day | ₹47,33,190 |
@@ -146,6 +161,7 @@ The judge's rules on every market day. Real premiums, real lot sizes and real ch
 | Wins half as big | ₹1,05,456, so half of the ₹2 lakh is lost |
 
 - This is the money at the end, not the profit.
+- Judge 2 has no number without a limit here. It would buy thousands of lots, and nobody can do that.
 - Highest evening: ₹83,57,190 on 5 Dec 2023. On 24 Dec 2026 it was 29% lower. Worst fall in all years: 29%, on 7 Dec 2026.
 - Years in loss: 2011, 2013, 2015, 2018, 2024, 2025 and 2026.
 - **The 10 best trades made ₹82,91,712, more than the whole profit of ₹57,48,113.** All the others together lost ₹25,43,599.
@@ -204,7 +220,7 @@ All 2,117 rows together are only 1,393 different buys on 969 days, because sever
 
 1. Check Nifty and Bank Nifty at 10:15, 11:15, 12:15, 1:15, 2:15 and 3:15.
 2. **Buy a CE** at the first check where the price is **more than 1% above the last close** and **above its 50-day average**.
-3. Buy in the next minute. Strike about 1.5% above the price at the check, to the nearest 100 (Nifty) or 500 (Bank Nifty). First monthly expiry at least 15 days away.
+3. Buy in the next minute. Strike about 1.5% above the price at the check (Judge 2: 2%), to the nearest 100 (Nifty) or 500 (Bank Nifty). First monthly expiry at least 15 days away.
 4. Stop (SL): half of the market premium at the buy.
 5. **BTST** sells the next trading day at 3:16 PM.
 6. **Ride** sells at 3:16 PM on the first day when the price is below its last close at 3:15 PM. Longest hold is 10 trading days. Sold at the latest when expiry is 3 days away.
@@ -216,7 +232,7 @@ All 2,117 rows together are only 1,393 different buys on 969 days, because sever
 |---|---|---|
 | Buys | CE at an hourly check, more than 1% above the last close | PE at 3:16 PM, when the 3:15 PM price is more than 1% below the last close |
 | Only when | Price is still at or below its 50-day average, and VIX closed below 20 the evening before | VIX closed below 14 the evening before |
-| Strike | About 1.5% above | About 1.5% below |
+| Strike | About 1.5% above (Judge 2: 2%) | About 1.5% below (Judge 2: 2%) |
 | Expiry, stop | Same as Ride | Same as Ride |
 | Sells | Like Ride | Trading day 5, 3:16 PM |
 
@@ -295,6 +311,7 @@ Example: on 3 Nov 2026 Pump CE bought the BANKNIFTY NOV 56500 CE at about 400 (e
 - **The SL is looked at every 30 minutes.** So that alert can come about 30 minutes late. The time in it is the real minute. With real money the SL must be an order at the broker.
 - **Paper prices are 1% worse than the market**, like real orders and like the 17-year test: 1% more at the buy, 1% less at the sale, 2% less at an SL. The open profit or loss uses the plain market price.
 - Every check loads `check.py` from the GitHub page and runs it only if it is exactly the tested version. If it is missing or changed, the check uses its own copy.
+- Judge 2 gives no phone alert. Its value and its open trades stand in the chat of the 3:15 PM check.
 - The judge had no new trade in 38% of weeks. Many days will end with "no trade".
 
 ## 1 to 24 December 2026 with the judge
@@ -420,7 +437,7 @@ No limit made the falls smaller. So the rule stays.
 
 **Against it**
 
-- The plans were picked out of about 21 lakh versions, the judge out of about 140 more. That makes past results look better than the future will be.
+- The plans were picked out of about 21 lakh versions, the judge out of about 140 more, Judge 2 out of about 3,000 more. That makes past results look better than the future will be.
 - In the 17-year test, option prices inside the day are **estimated** from the real low, high and close of that option on that day. I checked 238 CE buys against real minute prices. On average the estimate was right (-0.1%), but one single buy was off by 4%, the worst by 41%. Buys before 3:15 PM since 2021 were 1.4% too cheap, so they now cost 2% more in the test. 135 PE buys: +0.8% on average, off by 1.4%. Only 147 of these CEs and 90 of these PEs are exactly the option of the rule, since 2021 only 24 and 13.
 - The SL price inside the day is taken as half of the premium. On real minute prices the first price was 0.2% lower on average, 14% at worst (7,985 cases).
 - Since 2024 a best setup (1.5% up or more) wins as often as a normal one, 35%. Per rupee paid it still made more. Only 23 trades.
@@ -436,12 +453,14 @@ No limit made the falls smaller. So the rule stays.
 2. After 30 judge trades (8 to 9 months): stop if the paper account is below ₹1,60,000.
 3. After 60 judge trades (about 17 months): think about real money only if the paper account is above ₹2,60,000, and then with a stop order at the broker.
 
+4. Judge 2 is looked at on the same days. It takes the place of the judge only if it is ahead then, and not only because of one trade.
+
 **Why 60 and not 30?** I drew the judge's 730 past trades again, 40,000 times, with the money rule of the paper account. A plan that earns nothing is still in profit after 30 trades 37% of the time. With the two marks above, a plan as good as the test passes 76% of the time, a plan that earns nothing 22%. So even 60 trades are a strong hint, not a proof. The marks are my suggestion, written down before the first trade.
 
 ## Files
 
 - `tracker.html`: the tracker with the judge, live paper trades, live Greeks and all past trades
 - `check.py`: the script of the hourly check and of the SL check, exactly as it runs
-- `everything_else.zip`: answers to both rounds of reviews, audit report, GitHub tools, all 2,117 past trades, printed results of every test, test scripts
+- `everything_else.zip`: the new rule and what I tried for June to October 2026, answers to both rounds of reviews, audit report, GitHub tools, all 2,117 past trades, printed results of every test, test scripts
 
 Price sources: [Nifty options by the minute, 2017-20](https://zenodo.org/records/10899828), [options by the minute, 2021-26](https://huggingface.co/datasets/thetrademarkk/india-index-options-1m), [223 published strategies](https://github.com/sachin80d/all-common-nifty-strategy-backtests)
